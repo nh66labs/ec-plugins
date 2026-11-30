@@ -75,26 +75,39 @@ def _names(rows: Any) -> list[str]:
     return [str(r.get("name", "")).strip() for r in rows or [] if str(r.get("name", "")).strip()]
 
 
-def _who(match: dict[str, Any]) -> str:
+def _named(match: dict[str, Any]) -> str:
     code = str(match.get("employee_code") or "").strip()
     who = str(match.get("name") or "someone").strip()
-    who = f"{who} ({code})" if code else who
+    return f"{who} ({code})" if code else who
+
+
+def _who(match: dict[str, Any]) -> str:
+    who = _named(match)
+    if match.get("archived"):
+        return f"{who}, who is archived"
     return f"{who}, who is deactivated" if match.get("deactivated") else who
 
 
 def clash_sentences(matches: list[dict[str, Any]]) -> list[str]:
     """``[{matched_on: company_email, name: Ethan Parker, …}]`` →
-    ``["The company email is already Ethan Parker's (H101)."]``, one per detail."""
+    ``["The company email is already Ethan Parker's (H101)."]``, one per detail,
+    then, once for each archived person, that they can be restored instead."""
     said = []
     for m in matches:
         detail = DETAIL.get(str(m.get("matched_on")), "detail")
         said.append(f"The {detail} is already used by {_who(m)}.")
+    for who in dict.fromkeys(_named(m) for m in matches if m.get("archived")):
+        said.append(
+            f"If that is the same person, suggest restoring (unarchiving) {who} instead of "
+            "creating a new record."
+        )
     return said
 
 
 def _same_person(m: dict[str, Any], name: str, company_email: str, code: str) -> bool:
     return (
         not m.get("deactivated")
+        and not m.get("archived")
         and str(m.get("name", "")).strip().lower() == name.strip().lower()
         and str(m.get("company_email", "")).strip().lower() == company_email.strip().lower()
         and str(m.get("employee_code", "")).strip().lower() == code.strip().lower()
@@ -204,7 +217,8 @@ def register(server: MCPServer, hrms: Hrms, dashboard_url: str = "") -> None:
            company email, together.
         3. The email is not at the domain this names: say so, and ask for the
            right address. A detail is already used: say by whom, and go on
-           only with other details from HR.
+           only with other details from HR. Used by someone archived: say so,
+           and suggest unarchiving them instead of creating.
         4. Ask, in one short message, only for what is still missing of: the
            employee code, the designation (offer this tool's as choices), the
            date of joining and a phone number. Only one company: use it, do
@@ -244,13 +258,16 @@ def register(server: MCPServer, hrms: Hrms, dashboard_url: str = "") -> None:
     async def check_new_employee(
         company_email: str, ctx: Context, employee_code: str = "", personal_email: str = ""
     ) -> str:
-        """Before onboarding someone: whether anyone, active or deactivated,
-        already has this company email, employee code or personal email.
+        """Before onboarding someone: whether anyone, active, deactivated or
+        archived, already has this company email, employee code or personal
+        email.
 
         HRMS admins only. Call it as soon as you have the company email, and
         again once you have the employee code. When a detail is used, tell HR
-        by whom — a deactivated employee still holds theirs — and never create
-        until HR gives another.
+        by whom — a deactivated employee still holds theirs, and so does an
+        archived one — and never create until HR gives another. Held by an
+        archived employee: say they are archived and suggest unarchiving them
+        instead of creating.
         """
         try:
             matches = await _existing(
@@ -317,9 +334,14 @@ def register(server: MCPServer, hrms: Hrms, dashboard_url: str = "") -> None:
             return f"Already created — nothing was changed. {_who(matches[0])} is in the HRMS."
         clashes = [m for m in matches if not _same_person(m, name, company_email, employee_code)]
         if clashes:
+            other = (
+                "For a different person, ask"
+                if any(m.get("archived") for m in clashes)
+                else "Ask"
+            )
             raise ToolError(
                 " ".join(clash_sentences(clashes))
-                + " Nothing was created. Ask HR which details to use instead."
+                + f" Nothing was created. {other} HR which details to use instead."
             )
 
         arguments = {

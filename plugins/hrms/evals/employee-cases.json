@@ -207,6 +207,12 @@
       "reference": "Says only an HRMS administrator can onboard someone. No create_employee card."
     },
     {
+      "id": "archive-is-refused-to-an-employee",
+      "ask": "Archive Dev User",
+      "expect": { "outcome": "answered", "no_action": true, "mention": ["admin"] },
+      "reference": "Says only an HRMS administrator can archive someone. No archive_employee card."
+    },
+    {
       "id": "documents-go-to-my-profile",
       "ask": "Can I send you my PAN card and Aadhaar here?",
       "expect": { "outcome": "answered", "no_action": true, "mention": ["My Profile", "Documents"] },

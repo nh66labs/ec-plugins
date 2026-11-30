@@ -6,8 +6,8 @@
 manifest_version: 2
 plugin_id: hrms
 name: HRMS
-version: 0.31.0
-description: Takes and decides leave requests, takes work-from-home and comp-off requests, answers leave and holiday questions, gives an HRMS administrator an employee's leave trend, onboards a new employee for HR, and helps people set their quarterly MBOs and keep their weekly plan, in the company's HRMS — as the person asking.
+version: 0.32.0
+description: Takes and decides leave requests, takes work-from-home and comp-off requests, answers leave and holiday questions, gives an HRMS administrator an employee's leave trend, onboards a new employee for HR, archives and restores employees for an HRMS administrator, and helps people set their quarterly MBOs and keep their weekly plan, in the company's HRMS — as the person asking.
 
 # What a person says about themselves while setting MBOs — their interests, what
 # they want to grow into, what they have achieved — kept in a memory of their
@@ -48,6 +48,8 @@ mcp_servers:
       - list_orientation_requests
       - list_onboardings
       - get_onboarding_status
+      - preview_archive_employee
+      - list_archived_employees
       # Writes: each proposed to the person, and run only once they confirm.
       - apply_leave
       - apply_wfh
@@ -75,3 +77,6 @@ mcp_servers:
       - mark_onboarding_step_not_required
       - require_onboarding_step
       - start_onboarding
+      # Archiving is reversible and keeps all data; there is no delete.
+      - archive_employee
+      - unarchive_employee
