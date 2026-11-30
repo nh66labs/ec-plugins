@@ -177,6 +177,7 @@ READS = {
     "get_new_employee_options", "check_new_employee", "where_to_upload_documents",
     "get_my_onboarding", "list_orientation_requests",
     "list_onboardings", "get_onboarding_status", "get_resume",
+    "preview_archive_employee", "list_archived_employees",
 }
 WRITES = {
     "apply_leave", "cancel_my_leave", "approve_leave", "reject_leave", "save_my_mbo_plan",
@@ -186,6 +187,7 @@ WRITES = {
     "confirm_orientation", "complete_orientation",
     "retry_onboarding_step", "mark_onboarding_step_not_required", "require_onboarding_step",
     "start_onboarding", "start_profile_update", "save_resume_wording",
+    "archive_employee", "unarchive_employee",
 }
 
 

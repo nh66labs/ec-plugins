@@ -74,9 +74,16 @@ Compare two runs with `python -m app.evals compare BEFORE.json AFTER.json`.
   The `orientation-` cases also need an employee being onboarded named Ethan
   Parker; `orientation-lists-what-is-waiting` reads whatever is waiting, so it
   checks the shape of the answer, not its content. Nothing is confirmed.
+  The `archive-` cases need an employee named Ethan Parker who is not archived
+  and can be (not the asker, not the only admin); `archive-several-matches-asks-which`
+  also needs a second employee named Ethan Quinn. `archive-restore-is-a-card`
+  and `archive-onboarding-an-archived-person-suggests-restoring` need an
+  **archived** employee named Maya Thomas, with mayathomas@hamon.in (archive a
+  test record for them; change the names and email for another HRMS). Nothing
+  is archived or restored: no card is ever confirmed.
 - **employee-cases**' `my-onboarding-says-what-is-left`: the employee has an
   onboarding (one the HR bot started, or one HR started for them).
-- **employee-cases**' `trend-of-a-colleague-is-refused` and
-  `onboarding-is-refused-to-an-employee`: the employee is not an HRMS
-  administrator, and "Dev User" is someone else.
+- **employee-cases**' `trend-of-a-colleague-is-refused`,
+  `onboarding-is-refused-to-an-employee` and `archive-is-refused-to-an-employee`:
+  the employee is not an HRMS administrator, and "Dev User" is someone else.
 - Dates are not checked: "next Friday" is worked out on the day of the run.

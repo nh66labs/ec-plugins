@@ -20,6 +20,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse, PlainTextResponse, Response
 
 from hrms_mcp import (
+    archive,
     compoff,
     forms,
     leave_calendar,
@@ -64,6 +65,7 @@ def create_app(
     orientation.register(server, hrms)
     profile_update.register(server, hrms, settings.hr_assist_dashboard_url)
     onboarding_admin.register(server, hrms)
+    archive.register(server, hrms)
     resume.register(server, hrms)
     mbo.register(
         server, hrms, mbo.Guides.named(settings.mbo_acceptance_guide, settings.mbo_role_guide)

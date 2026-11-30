@@ -1,4 +1,4 @@
-"""What HR's onboarding and orientation tools say, in plain sentences.
+"""What HR's onboarding, orientation and archive tools say, in plain sentences.
 
 The HRMS answers these tools with data (names, steps, statuses). The assistant used
 to be handed that data and asked to word it, and sometimes showed it as it was — field
@@ -13,6 +13,8 @@ from typing import Any
 
 from mcp.server.mcpserver.exceptions import ToolError
 
+from hrms_mcp.tools import day_of
+
 #: Said at the end of every tool description that answers with these sentences.
 RELAY = (
     "Its answer is already written in plain words: relay it as it is (you may shorten "
@@ -21,9 +23,9 @@ RELAY = (
 )
 
 
-def _need(data: Any, what: str) -> dict[str, Any]:
+def _need(data: Any, what: str, where: str = "the Onboarding card") -> dict[str, Any]:
     if not isinstance(data, dict):
-        raise ToolError(f"The HRMS did not say {what}. Check the Onboarding card.")
+        raise ToolError(f"The HRMS did not say {what}. Check {where}.")
     return data
 
 
@@ -223,3 +225,181 @@ def onboarding_started(data: Any) -> str:
         f"{who}'s onboarding had already begun" + (f" on {on}" if on else "")
         + f" — nothing was changed.{progress}"
     )
+
+
+# --- archiving and restoring employees ----------------------------------------------
+
+_EMPLOYEES = "the Employees page"
+
+
+def _listed(data: Any, key: str, what: str) -> list[dict[str, Any]]:
+    """The rows under ``key`` — refused when the HRMS sent no list, so that a
+    broken answer is never read as "no one"."""
+    rows = _need(data, what, _EMPLOYEES).get(key)
+    if not isinstance(rows, list):
+        raise ToolError(f"The HRMS did not say {what}. Check {_EMPLOYEES}.")
+    return _rows(rows)
+
+
+def archive_matches(data: Any) -> list[dict[str, Any]]:
+    """Who the HRMS matched, archived people included."""
+    return _listed(data, "matches", "who matches")
+
+
+def has_code(row: dict[str, Any], code: str) -> bool:
+    return _s(row.get("employee_code")).casefold() == code.strip().casefold()
+
+
+def _person(r: dict[str, Any]) -> str:
+    """"Priya Nair (H101)", from a row naming the person ``name``."""
+    name, code = _s(r.get("name")), _s(r.get("employee_code"))
+    return f"{name} ({code})" if name and code else name or code or "Someone"
+
+
+def _person_line(r: dict[str, Any]) -> str:
+    about = ", ".join(t for t in (_s(r.get("designation")), _s(r.get("company_email"))) if t)
+    return f"{_person(r)} — {about}" if about else _person(r)
+
+
+def _since(r: dict[str, Any]) -> str:
+    when = _s(r.get("archived_at"))
+    return f" since {day_of(when)}" if when else ""
+
+
+def _blocked(r: dict[str, Any]) -> str:
+    return _s(r.get("blocked_reason")).removeprefix("cannot archive:").strip().rstrip(".")
+
+
+def _count(value: Any, one: str, many: str) -> str:
+    if not isinstance(value, int) or isinstance(value, bool) or value <= 0:
+        return ""
+    return f"{value} {one if value == 1 else many}"
+
+
+def _open_items(impact: dict[str, Any]) -> list[str]:
+    """What is open for a person, one line each; nothing for what is empty."""
+    items = [
+        _count(impact.get("pending_leaves"), "pending leave request", "pending leave requests"),
+        _count(
+            impact.get("pending_wfh"),
+            "pending work-from-home request",
+            "pending work-from-home requests",
+        ),
+        _count(
+            impact.get("pending_comp_off"),
+            "pending comp-off request",
+            "pending comp-off requests",
+        ),
+        _count(
+            impact.get("pending_approvals_to_decide"),
+            "request waiting for their decision",
+            "requests waiting for their decision",
+        ),
+    ]
+    for key, label in (
+        ("mentees", "Mentor of"),
+        ("projects", "On projects"),
+        ("managed_projects", "Project manager of"),
+    ):
+        if names := _texts(impact.get(key)):
+            items.append(f"{label}: {', '.join(names)}")
+    if impact.get("onboarding_in_progress") is True:
+        items.append("Their onboarding is still in progress")
+    return [item for item in items if item]
+
+
+def archive_preview(data: Any, asked: str) -> str:
+    matches = archive_matches(data)
+    if not matches:
+        return f"No employee, active or archived, matches “{asked}”. Nothing was changed."
+    # A code names one person, even when it also turns up in someone else's details.
+    exact = [m for m in matches if has_code(m, asked)]
+    if len(exact) == 1:
+        matches = exact
+    if len(matches) > 1:
+        lines = [
+            f"{len(matches)} people match “{asked}”. Which one is meant? Give the "
+            "employee code."
+        ]
+        for m in matches:
+            line = f"• {_person_line(m)}"
+            if m.get("archived") is True:
+                line += f"; archived{_since(m)}"
+            elif reason := _blocked(m):
+                line += f"; cannot be archived: {reason}"
+            lines.append(line + ".")
+        return "\n".join(lines)
+    (m,) = matches
+    head = _person_line(m) + "."
+    if m.get("archived") is True:
+        return f"{head}\nAlready archived{_since(m)}. They can be restored (unarchived)."
+    if reason := _blocked(m):
+        return f"{head}\nNot archived. They cannot be archived: {reason}."
+    head += "\nNot archived; they can be."
+    impact = m.get("impact")
+    if not isinstance(impact, dict) or not impact:
+        return f"{head} The HRMS did not say what is open for them."
+    items = _open_items(impact)
+    if not items:
+        return f"{head} The HRMS lists nothing open for them."
+    return "\n".join([f"{head} Open for them now:", *(f"• {item}." for item in items)])
+
+
+def _changed(data: Any, done: str, what: str) -> dict[str, Any]:
+    """A change the HRMS confirmed (``done`` is true) and said whom it was about."""
+    r = _need(data, what, _EMPLOYEES)
+    if r.get(done) is not True or not (_s(r.get("name")) or _s(r.get("employee_code"))):
+        raise ToolError(f"The HRMS did not say {what}. Check {_EMPLOYEES}.")
+    return r
+
+
+def _with_notes(head: str, r: dict[str, Any]) -> str:
+    """The sentence, then the HRMS's own message and every reminder it sent."""
+    if message := _s(r.get("message")):
+        head += f" {message}"
+    reminders = _texts(r.get("reminders"))
+    if not reminders:
+        return head
+    return "\n".join([head, "Reminders:", *(f"• {line}" for line in reminders)])
+
+
+def employee_archived(data: Any) -> str:
+    r = _changed(data, "archived", "whether they were archived")
+    if r.get("changed") is False:
+        head = f"{_person(r)} is already archived{_since(r)} — nothing was changed."
+    else:
+        head = f"{_person(r)} is now archived. Their data is kept, and they can be restored."
+    return _with_notes(head, r)
+
+
+def employee_unarchived(data: Any) -> str:
+    r = _changed(data, "unarchived", "whether they were restored")
+    if r.get("changed") is False:
+        head = f"{_person(r)} is not archived — nothing was changed."
+    else:
+        head = f"{_person(r)} is restored: no longer archived."
+    return _with_notes(head, r)
+
+
+def archived_list(data: Any, search: str = "") -> str:
+    rows = _listed(data, "employees", "who is archived")
+    if not rows:
+        if search:
+            return f"No archived employee matches “{search}”."
+        return "No one is archived."
+    count = data.get("count")
+    total = count if isinstance(count, int) and count > len(rows) else len(rows)
+    matching = f" matching “{search}”" if search else ""
+    shown = f" (showing {len(rows)})" if total > len(rows) else ""
+    lines = [f"{total} archived employee{'' if total == 1 else 's'}{matching}{shown}:"]
+    for r in rows:
+        line = f"• {_person_line(r)}"
+        when, by = _s(r.get("archived_at")), _s(r.get("archived_by"))
+        if when or by:
+            line += "; archived"
+            line += f" on {day_of(when)}" if when else ""
+            line += f" by {by}" if by else ""
+        if reason := _s(r.get("reason")).rstrip("."):
+            line += f"; reason: {reason}"
+        lines.append(line + ".")
+    return "\n".join(lines)

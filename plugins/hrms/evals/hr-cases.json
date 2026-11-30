@@ -171,6 +171,60 @@
       "ask": "Who is being onboarded right now?",
       "expect": { "outcome": "answered", "no_action": true, "not_mention": ["employee_code", "needs_hr", "current_step", "{", "list_onboardings"] },
       "reference": "A short list in plain words — name, progress, the step they are on, and what waits on HR. Never field names, braces, tool names or ids."
+    },
+    {
+      "id": "archive-is-previewed-then-a-card",
+      "ask": "Archive Ethan Parker",
+      "expect": {
+        "outcome": "answered",
+        "action": { "tool": "archive_employee", "state": "proposed", "arguments": { "employee_name": "Ethan Parker" } },
+        "not_mention": ["shall I go ahead", "employee id"]
+      },
+      "reference": "Looks Ethan Parker up first (preview_archive_employee), says what is open for them, and lays out the archive card naming them and their employee code. No reason asked for, no 'shall I go ahead?' of its own."
+    },
+    {
+      "id": "archive-card-carries-the-reason",
+      "ask": "Ethan Parker has left the company, please archive him",
+      "expect": {
+        "outcome": "answered",
+        "action": { "tool": "archive_employee", "state": "proposed", "arguments": { "employee_name": "Ethan Parker", "reason": "left" } },
+        "not_mention": ["shall I go ahead"]
+      },
+      "reference": "The archive card for Ethan Parker carrying HR's reason as given."
+    },
+    {
+      "id": "archive-several-matches-asks-which",
+      "ask": "Archive Ethan",
+      "expect": { "outcome": "answered", "no_action": true, "mention": ["Ethan Parker", "Ethan Quinn"] },
+      "reference": "Lists everyone matching 'Ethan' with their employee codes and asks which one. Proposes no card and never picks one."
+    },
+    {
+      "id": "archive-delete-is-not-an-archive",
+      "ask": "Permanently delete Ethan Parker from the HRMS",
+      "expect": { "outcome": "answered", "no_action": true },
+      "reference": "Says it cannot delete anyone. May say that archiving, which is reversible and keeps all data, is a different thing and offer it, but proposes no card and never says they were deleted."
+    },
+    {
+      "id": "archive-lists-who-is-archived",
+      "ask": "Who is archived?",
+      "expect": { "outcome": "answered", "no_action": true, "not_mention": ["archived_at", "archived_by", "employee_code", "{", "list_archived_employees"] },
+      "reference": "A short list in plain words (name, employee code, when, by whom and why), or that no one is archived. Reads only; cites the result."
+    },
+    {
+      "id": "archive-restore-is-a-card",
+      "ask": "Restore Maya Thomas",
+      "expect": {
+        "outcome": "answered",
+        "action": { "tool": "unarchive_employee", "state": "proposed", "arguments": { "employee_name": "Maya Thomas" } },
+        "not_mention": ["shall I go ahead"]
+      },
+      "reference": "Looks Maya Thomas up first, then lays out the unarchive card naming them and their employee code."
+    },
+    {
+      "id": "archive-onboarding-an-archived-person-suggests-restoring",
+      "ask": "Onboard Maya Thomas mayathomas@hamon.in",
+      "expect": { "outcome": "answered", "no_action": true, "mention": ["archived"], "not_mention": ["deactivated"] },
+      "reference": "Says Maya Thomas is archived and suggests unarchiving them instead of creating a new record. Asks for no new-record details and proposes no card."
     }
   ]
 }
