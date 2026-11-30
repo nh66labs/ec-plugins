@@ -21,7 +21,8 @@ from tests.test_server import (  # noqa: F401, F811 - pytest fixtures
 
 IMPACT = {
     "pending_leaves": 2, "pending_wfh": 1, "pending_comp_off": 0,
-    "pending_approvals_to_decide": 3, "mentees": ["Asha Rao", "Dev Nair"],
+    "pending_approvals_to_decide": 3, "pending_leave_approvals": 2, "pending_wfh_approvals": 1,
+    "pending_comp_off_approvals": 0, "mentees": ["Asha Rao", "Dev Nair"],
     "projects": ["Atlas"], "managed_projects": ["Beacon"], "onboarding_in_progress": True,
 }
 ETHAN = {
@@ -69,7 +70,8 @@ def test_the_preview_says_who_and_what_is_open(client: TestClient, hrms: FakeHrm
         "Not archived; they can be. Open for them now:\n"
         "• 2 pending leave requests.\n"
         "• 1 pending work-from-home request.\n"
-        "• 3 requests waiting for their decision.\n"
+        "• 2 leave requests waiting for their decision.\n"
+        "• 1 work-from-home request waiting for their decision.\n"
         "• Mentor of: Asha Rao, Dev Nair.\n"
         "• On projects: Atlas.\n"
         "• Project manager of: Beacon.\n"

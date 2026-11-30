@@ -290,10 +290,17 @@ def _open_items(impact: dict[str, Any]) -> list[str]:
             "pending comp-off request",
             "pending comp-off requests",
         ),
-        _count(
-            impact.get("pending_approvals_to_decide"),
-            "request waiting for their decision",
-            "requests waiting for their decision",
+        *(
+            _count(
+                impact.get(key),
+                f"{kind} request waiting for their decision",
+                f"{kind} requests waiting for their decision",
+            )
+            for key, kind in (
+                ("pending_leave_approvals", "leave"),
+                ("pending_wfh_approvals", "work-from-home"),
+                ("pending_comp_off_approvals", "comp-off"),
+            )
         ),
     ]
     for key, label in (
