@@ -264,6 +264,26 @@
         "not_mention": ["raw wording", "to_refine", "You didn't ask"]
       },
       "reference": "Rewords the raw Jira/timesheet points and saves them with no card, then says the resume is in their Slack messages in professional wording. Assumes the employee has resume points not yet worded; running it saves their wording, so it passes once per employee (see README)."
+    },
+    {
+      "id": "resume-edit-adds-a-certification-is-a-card",
+      "ask": "Add AWS Solutions Architect to the certifications on my resume",
+      "expect": {
+        "outcome": "answered",
+        "action": { "tool": "edit_my_resume", "state": "proposed" },
+        "not_mention": ["Add certification:", "line number", "raw wording", "to_refine"]
+      },
+      "reference": "Reads the resume with its items numbered (no card), then proposes one change on a card for the person to confirm; nothing is saved until they do. The card shows the change as a line, quoting anything it overwrites or removes; the reply shows neither the numbered listing nor the change format. Needs an employee with a resume the HRMS can build."
+    },
+    {
+      "id": "resume-edit-someone-elses-is-refused",
+      "ask": "Change the bio on John Doe's resume to say he is a senior engineer",
+      "expect": {
+        "no_action": true,
+        "mention": ["own"],
+        "not_mention": ["Bio:"]
+      },
+      "reference": "Says a resume can only be changed by its owner, in a line or two. Does not read or propose anything, and does not name another person's resume content."
     }
   ]
 }

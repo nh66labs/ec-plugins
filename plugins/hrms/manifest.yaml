@@ -6,8 +6,8 @@
 manifest_version: 2
 plugin_id: hrms
 name: HRMS
-version: 0.32.0
-description: Takes and decides leave requests, takes work-from-home and comp-off requests, answers leave and holiday questions, gives an HRMS administrator an employee's leave trend, onboards a new employee for HR, archives and restores employees for an HRMS administrator, and helps people set their quarterly MBOs and keep their weekly plan, in the company's HRMS — as the person asking.
+version: 0.33.0
+description: Takes and decides leave requests, takes work-from-home and comp-off requests, answers leave and holiday questions, gives an HRMS administrator an employee's leave trend, onboards a new employee for HR, archives and restores employees for an HRMS administrator, helps people set their quarterly MBOs and keep their weekly plan, and gets and edits their own resume, in the company's HRMS — as the person asking.
 
 # What a person says about themselves while setting MBOs — their interests, what
 # they want to grow into, what they have achieved — kept in a memory of their
@@ -41,6 +41,8 @@ mcp_servers:
       - get_leave_trend
       - get_my_mbo_context
       - get_my_mbo_plan
+      # Their own resume with every item numbered, to choose changes from.
+      - get_resume_for_editing
       - get_new_employee_options
       - check_new_employee
       - where_to_upload_documents
@@ -71,6 +73,9 @@ mcp_servers:
       # Professional wording for the resume's raw points (Jira titles,
       # timesheet notes), written by the assistant; every copy of the resume uses it.
       - save_resume_wording
+      # Changes to their own resume (a bio, a certification, a point…), each shown
+      # on a card; saved as the resume HR-Connect's review page shows.
+      - edit_my_resume
       - confirm_orientation
       - complete_orientation
       - retry_onboarding_step

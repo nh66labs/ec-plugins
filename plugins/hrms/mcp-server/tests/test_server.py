@@ -172,7 +172,7 @@ READS = {
     "get_holidays", "get_my_leave_balance", "list_my_leaves", "get_leave_context",
     "preview_leave", "list_leave_requests_to_decide", "start_leave_request",
     "get_leave_request_impact", "get_leave_trend", "get_leave_calendar",
-    "get_my_mbo_context", "get_my_mbo_plan",
+    "get_my_mbo_context", "get_my_mbo_plan", "get_resume_for_editing",
     "start_wfh_request", "preview_wfh", "start_comp_off_request", "preview_comp_off",
     "get_new_employee_options", "check_new_employee", "where_to_upload_documents",
     "get_my_onboarding", "list_orientation_requests",
@@ -186,7 +186,7 @@ WRITES = {
     "create_employee", "confirm_my_profile",
     "confirm_orientation", "complete_orientation",
     "retry_onboarding_step", "mark_onboarding_step_not_required", "require_onboarding_step",
-    "start_onboarding", "start_profile_update", "save_resume_wording",
+    "start_onboarding", "start_profile_update", "save_resume_wording", "edit_my_resume",
     "archive_employee", "unarchive_employee",
 }
 
