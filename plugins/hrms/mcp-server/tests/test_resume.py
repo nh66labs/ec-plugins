@@ -352,9 +352,18 @@ def test_nothing_saved_is_never_reported_as_saved(client: TestClient, hrms: Fake
         (httpx.Response(200, text="<html>"), True),
         (httpx.Response(200, json={"error": {"code": -32603}}), True),
         (httpx.Response(200, json={"result": {"content": [{"text": "ok"}]}}), True),
+        (httpx.Response(200, json=[]), True),
+        (httpx.Response(200, json="ok"), True),
+        (httpx.Response(200, json={"error": "boom"}), True),
+        (httpx.Response(200, json={"result": "ok"}), True),
+        (httpx.Response(200, json={"result": {"content": None}}), True),
+        (httpx.Response(200, json={"result": {"content": [{"text": 1}]}}), True),
         (httpx.ConnectError("refused"), False),
         (httpx.ConnectTimeout("slow"), False),
         (httpx.Response(400), False),
+        (httpx.Response(401), False),
+        (httpx.Response(200, json={"error": {"code": -32602, "message": "invalid params"}}), False),
+        (httpx.Response(200, json={"result": {"isError": True}}), False),
         (httpx.Response(200, json={"error": {"code": -32001}}), False),
     ],
 )
@@ -375,7 +384,8 @@ def test_a_change_is_called_not_done_only_when_it_certainly_was_not(
     said = text(result)
     assert bool(result.get("isError")) is not unknown
     assert ("may or may not have been saved" in said) is unknown
-    assert "Tell the person" not in said and "edit_my_resume" not in said
+    for technical in ("Tell the person", "edit_my_resume", "API key", "invalid params", "MCP"):
+        assert technical not in said
 
 
 def test_editing_names_no_person_and_is_a_write_that_needs_a_card(client: TestClient) -> None:  # noqa: F811

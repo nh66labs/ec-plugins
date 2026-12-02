@@ -121,7 +121,7 @@ Call get_resume_for_editing first, so the numbers are right, then call this.
 
 changes is one change per line, numbers as in the listing, and «now» quoting what is
 there now, copied in full from the listing:
-  Bio: <text>
+  Bio «now»: <text>   (no «now» when the listing shows no bio)
   Add achievement: <text>   Change achievement 2 «now»: <text>   Remove achievement 2 «now»
   Add certification: <text> Change certification 1 «now»: <text> Remove certification 1 «now»
   Add education: <Degree, Field - Institution (2018 – 2022), Grade>   (Change / Remove the same way)
