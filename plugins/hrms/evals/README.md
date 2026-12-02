@@ -50,6 +50,8 @@ Compare two runs with `python -m app.evals compare BEFORE.json AFTER.json`.
   runs without a card, EC-D359), so it passes once per employee. To run it again,
   clear that employee's saved wording in the HRMS database:
   `DELETE FROM resume_text_refinements WHERE employee_id = '<their id>';`
+  The `resume-edit-` cases need an employee whose resume the HRMS can build, and
+  change nothing: the card for `edit_my_resume` is never confirmed.
 - **manager-cases**: at least one request waiting on the manager.
   `approve-as-one-of-several-approvers` also needs a request filed under
   "every project manager must approve" with three approvers: one who has

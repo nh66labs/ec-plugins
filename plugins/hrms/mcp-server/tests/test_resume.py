@@ -4,6 +4,10 @@ about rather than guessed."""
 
 from __future__ import annotations
 
+from pathlib import Path
+
+import httpx
+import pytest
 from starlette.testclient import TestClient
 
 from tests.test_server import (  # noqa: F401, F811 - pytest fixtures
@@ -272,3 +276,125 @@ def test_saving_wording_is_an_own_resume_write_and_carries_the_rules(
     assert "no" in save["description"] and "confirmation" in save["description"]
     assert "employee" not in save["inputSchema"]["properties"], "own resume only"
     assert tools["get_resume"]["annotations"]["readOnlyHint"] is True
+
+
+# --- changing your own resume ---------------------------------------------------
+
+
+def edit_calls(hrms: FakeHrms) -> list[dict]:  # noqa: F811
+    return [c for c in hrms.calls() if c["name"] == "edit_my_resume"]
+
+
+def test_the_listing_is_the_askers_own_and_is_passed_on_as_it_is(
+    client: TestClient, hrms: FakeHrms  # noqa: F811
+) -> None:
+    hrms.results["get_resume_for_editing"] = (
+        "Resume of John Doe\n\nAchievements:\n  1. Won a hackathon"
+    )
+    result = call(client, "get_resume_for_editing")
+    assert not result.get("isError")
+    assert "1. Won a hackathon" in text(result)
+    [asked] = [c for c in hrms.calls() if c["name"] == "get_resume_for_editing"]
+    assert asked["arguments"] == {}  # no person is named: it is always the asker's own
+    assert not [c for c in hrms.calls() if c["name"] == "resolve_employee"]
+
+
+def test_an_empty_listing_is_an_error_not_an_empty_answer(
+    client: TestClient, hrms: FakeHrms  # noqa: F811
+) -> None:
+    hrms.results["get_resume_for_editing"] = ""
+    assert call(client, "get_resume_for_editing").get("isError")
+
+
+def test_changes_are_passed_on_untouched_and_the_answer_says_what_changed(
+    client: TestClient, hrms: FakeHrms  # noqa: F811
+) -> None:
+    hrms.results["edit_my_resume"] = {
+        "saved": True, "done": ["Changed the bio", "Added certification 3"], "resume": "…",
+    }
+    changes = (
+        "Bio: Backend engineer at Hamon who builds reliable tools for the whole company.\n"
+        "Add certification: CKA"
+    )
+    result = call(client, "edit_my_resume", {"changes": changes})
+    assert not result.get("isError")
+    said = text(result)
+    assert "Saved. Changed the bio; Added certification 3." in said
+    assert "HR-Connect resume and downloads now show it" in said
+    assert "…" not in said  # the listing is for the assistant's next change, not for chat
+    [edit] = edit_calls(hrms)
+    assert edit["arguments"] == {"changes": changes}
+
+
+def test_a_refused_change_is_a_failure_worded_for_the_person(
+    client: TestClient, hrms: FakeHrms  # noqa: F811
+) -> None:
+    hrms.errors["edit_my_resume"] = "There is no achievement 9: the resume has 3 (line 1)."
+    result = call(client, "edit_my_resume", {"changes": "Remove achievement 9"})
+    assert result.get("isError")  # so the platform does not record it as done
+    # Exactly this: no tool name, line number or instruction to the assistant.
+    assert text(result) == "There is no achievement 9: the resume has 3."
+
+
+def test_nothing_saved_is_never_reported_as_saved(client: TestClient, hrms: FakeHrms) -> None:  # noqa: F811
+    hrms.results["edit_my_resume"] = {"saved": False}
+    result = call(client, "edit_my_resume", {"changes": "Bio: x"})
+    assert result.get("isError")
+    assert "not changed" in text(result)
+
+
+@pytest.mark.parametrize(
+    ("failure", "unknown"),
+    [
+        (httpx.ReadTimeout("slow"), True),
+        (httpx.RemoteProtocolError("dropped"), True),
+        (httpx.Response(502), True),
+        (httpx.Response(200, text="<html>"), True),
+        (httpx.Response(200, json={"error": {"code": -32603}}), True),
+        (httpx.Response(200, json={"result": {"content": [{"text": "ok"}]}}), True),
+        (httpx.ConnectError("refused"), False),
+        (httpx.ConnectTimeout("slow"), False),
+        (httpx.Response(400), False),
+        (httpx.Response(200, json={"error": {"code": -32001}}), False),
+    ],
+)
+def test_a_change_is_called_not_done_only_when_it_certainly_was_not(
+    client: TestClient,  # noqa: F811
+    hrms: FakeHrms,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+    failure: httpx.Response | Exception,
+    unknown: bool,
+) -> None:
+    async def answer(*_: object, **__: object) -> httpx.Response:
+        if isinstance(failure, Exception):
+            raise failure
+        return failure
+
+    monkeypatch.setattr(httpx.MockTransport, "handle_async_request", answer)
+    result = call(client, "edit_my_resume", {"changes": "Add certification: CKA"})
+    said = text(result)
+    assert bool(result.get("isError")) is not unknown
+    assert ("may or may not have been saved" in said) is unknown
+    assert "Tell the person" not in said and "edit_my_resume" not in said
+
+
+def test_editing_names_no_person_and_is_a_write_that_needs_a_card(client: TestClient) -> None:  # noqa: F811
+    tools = {t["name"]: t for t in rpc(client, "tools/list").json()["result"]["tools"]}
+    edit, listing = tools["edit_my_resume"], tools["get_resume_for_editing"]
+    assert set(edit["inputSchema"]["properties"]) == {"changes"}
+    assert set(listing["inputSchema"].get("properties", {})) == set()
+    assert edit["annotations"]["readOnlyHint"] is False
+    assert edit["annotations"]["destructiveHint"] is True
+    assert listing["annotations"]["readOnlyHint"] is True
+    described = " ".join(edit["description"].split())
+    assert "OWN resume" in described and "confirms them first" in described
+    assert "Never show line numbers" in described
+    assert "Remove achievement 2 «now»" in described  # the card shows what goes
+
+
+def test_editing_a_resume_is_not_confirm_free() -> None:
+    manifest = (Path(__file__).parents[2] / "manifest.yaml").read_text(encoding="utf-8")
+    free = manifest.split("    confirm_free:\n")[1].split("    tools:\n")[0]
+    reads, writes = manifest.split("      # Writes:")
+    assert "edit_my_resume" in writes and "edit_my_resume" not in free  # the person confirms
+    assert "get_resume_for_editing" in reads

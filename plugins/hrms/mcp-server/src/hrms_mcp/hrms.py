@@ -18,7 +18,17 @@ from hrms_mcp.config import Settings
 
 
 class HrmsError(Exception):
-    """Why the HRMS gave no answer, in a sentence the assistant can relay."""
+    """Why the HRMS gave no answer, in a sentence the assistant can relay.
+
+    ``outcome_unknown`` is set when the request may have reached the HRMS and been
+    acted on, so a write must not be reported as not done. ``person`` is the sentence
+    for when it is shown to the person as it is, with no assistant to word it.
+    """
+
+    def __init__(self, message: str, *, outcome_unknown: bool = False, person: str = "") -> None:
+        super().__init__(message)
+        self.outcome_unknown = outcome_unknown
+        self.person = person or message
 
 
 @dataclass
@@ -57,28 +67,43 @@ class Hrms:
                         "Accept": "application/json",
                     },
                 )
-        except httpx.TimeoutException:
-            raise HrmsError("The HRMS did not answer in time. Try again shortly.") from None
-        except httpx.HTTPError:
+        except (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout):
+            # Never sent, so certainly not acted on.
             raise HrmsError("The HRMS could not be reached.") from None
+        except httpx.TimeoutException:
+            raise HrmsError(
+                "The HRMS did not answer in time. Try again shortly.", outcome_unknown=True
+            ) from None
+        except httpx.HTTPError:
+            raise HrmsError("The HRMS could not be reached.", outcome_unknown=True) from None
 
         if response.status_code == httpx.codes.UNAUTHORIZED:
             raise HrmsError("The HRMS refused this server's API key.")
         if response.is_redirect or response.status_code >= httpx.codes.BAD_REQUEST:
-            raise HrmsError(f"The HRMS answered {response.status_code}.")
+            raise HrmsError(
+                f"The HRMS answered {response.status_code}.",
+                outcome_unknown=response.status_code >= httpx.codes.INTERNAL_SERVER_ERROR,
+            )
         try:
             envelope = response.json()
         except ValueError:
-            raise HrmsError("The HRMS did not answer with MCP JSON.") from None
+            raise HrmsError(
+                "The HRMS did not answer with MCP JSON.", outcome_unknown=True
+            ) from None
 
         error = envelope.get("error")
         if error:
             if error.get("code") == -32001:
                 raise HrmsError(
                     "The HRMS did not accept who is asking. Tell the person this could "
-                    "not be checked for them right now."
+                    "not be checked for them right now.",
+                    person="The HRMS could not check who you are just now.",
                 )
-            raise HrmsError(f"The HRMS refused the request: {error.get('message', 'unknown')}")
+            raise HrmsError(
+                f"The HRMS refused the request: {error.get('message', 'unknown')}",
+                # -32603, an internal error, can come after the work was done.
+                outcome_unknown=error.get("code") == -32603,
+            )
 
         result = envelope.get("result") or {}
         text = "".join(
