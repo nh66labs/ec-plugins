@@ -21,8 +21,8 @@ plugins:
       min_platform: "2026.11"
   - plugin_id: hrms
     name: HRMS
-    summary: Takes and decides leave requests, takes work-from-home and comp-off requests, onboards new employees for HR, archives and restores employees for HR, helps people set their MBOs and keep their weekly plan, and gets and edits their own resume, in the company's HRMS, as the person asking.
-    version: 0.33.0
+    summary: Takes and decides leave requests, takes work-from-home and comp-off requests, onboards new employees for HR, archives and restores employees for HR, helps people set their MBOs, have their mentor review them and keep their weekly plan, and gets and edits their own resume, in the company's HRMS, as the person asking.
+    version: 0.34.0
     manifest: plugins/hrms/manifest.yaml
     # Needs an EC platform that reads `confirm_free` in a manifest's mcp_servers
     # (EC-D359, ec-core backend/app/plugins/manifest.py). An older platform
@@ -61,7 +61,7 @@ mcp_servers:
     name: HRMS MCP server
     summary: Leave, work-from-home, comp-off, MBO, onboarding and employee archive tools in front of the HRMS — read, file, decide, set MBOs, create new employees, archive and restore them — acting as the person asking; and a month's leave calendar for the client timesheet.
     source: plugins/hrms/mcp-server
-    image: ghcr.io/nh66labs/ec-hrms-mcp:0.36.1
+    image: ghcr.io/nh66labs/ec-hrms-mcp:0.37.0
 
 connectors:
   - connector_id: apollo

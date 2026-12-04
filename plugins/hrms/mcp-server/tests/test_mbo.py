@@ -69,6 +69,7 @@ def mbo_hrms(hrms: FakeHrms) -> FakeHrms:  # noqa: F811
             {"date": "2026-09-22", "activity_type_name": "Training", "hours": 2, "note": ""},
         ],
         "save_my_mbo_plan": PLAN,
+        "send_my_mbo_for_review": PLAN,
     })
     return hrms
 
@@ -287,7 +288,7 @@ AGREED = {
 def test_a_save_sends_the_agreed_set_as_the_hrms_takes_it(client, mbo_hrms) -> None:  # noqa: F811
     said = text(call(client, "save_my_mbo_plan", AGREED))
     assert "Saved 2 MBOs as a Draft." in said and "Submit it in the HRMS" in said
-    sent = mbo_hrms.calls()[-1]
+    sent = mbo_hrms.calls()[-2]
     assert sent["name"] == "save_my_mbo_plan"
     assert sent["arguments"]["fiscal_year"] == "2026-27" and sent["arguments"]["quarter"] == 3
     assert json.loads(sent["arguments"]["mbos"]) == [
@@ -637,7 +638,7 @@ def test_the_dates_a_kpi_names_are_read(kpi: str, dates: list[date]) -> None:
 def test_a_set_inside_the_quarter_saves(client, mbo_hrms) -> None:  # noqa: F811
     result = call(client, "save_my_mbo_plan", {**AGREED, "kpi_1": "Released by 15 Dec 2026"})
     assert not result.get("isError")
-    assert mbo_hrms.calls()[-1]["name"] == "save_my_mbo_plan"
+    assert mbo_hrms.calls()[-2]["name"] == "save_my_mbo_plan"
 
 
 def test_the_coaching_names_the_quarters_last_day() -> None:

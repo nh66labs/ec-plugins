@@ -6,8 +6,8 @@
 manifest_version: 2
 plugin_id: hrms
 name: HRMS
-version: 0.33.0
-description: Takes and decides leave requests, takes work-from-home and comp-off requests, answers leave and holiday questions, gives an HRMS administrator an employee's leave trend, onboards a new employee for HR, archives and restores employees for an HRMS administrator, helps people set their quarterly MBOs and keep their weekly plan, and gets and edits their own resume, in the company's HRMS — as the person asking.
+version: 0.34.0
+description: Takes and decides leave requests, takes work-from-home and comp-off requests, answers leave and holiday questions, gives an HRMS administrator an employee's leave trend, onboards a new employee for HR, archives and restores employees for an HRMS administrator, helps people set their quarterly MBOs, have their mentor review them and keep their weekly plan, and gets and edits their own resume, in the company's HRMS — as the person asking.
 
 # What a person says about themselves while setting MBOs — their interests, what
 # they want to grow into, what they have achieved — kept in a memory of their
@@ -41,6 +41,7 @@ mcp_servers:
       - get_leave_trend
       - get_my_mbo_context
       - get_my_mbo_plan
+      - get_mentee_mbo_plans
       # Their own resume with every item numbered, to choose changes from.
       - get_resume_for_editing
       - get_new_employee_options
@@ -62,6 +63,10 @@ mcp_servers:
       - approve_leave
       - reject_leave
       - save_my_mbo_plan
+      - send_my_mbo_for_review
+      - confirm_my_mbo_plan
+      - review_mentee_mbo
+      - save_mentee_mbo_plan
       - delete_my_mbo
       - clear_my_mbo_plan
       - save_my_weekly_plan
