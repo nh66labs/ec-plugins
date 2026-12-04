@@ -178,7 +178,6 @@ READS = {
     "get_my_onboarding", "list_orientation_requests",
     "list_onboardings", "get_onboarding_status", "get_resume",
     "preview_archive_employee", "list_archived_employees", "get_mentee_mbo_plans",
-    "preview_archive_employee", "list_archived_employees",
     "list_hiring_jobs", "list_job_candidates", "get_candidate_match", "where_to_upload_resumes",
     "send_candidate_resume", "send_job_resumes",
 }
@@ -192,7 +191,6 @@ WRITES = {
     "start_onboarding", "start_profile_update", "save_resume_wording", "edit_my_resume",
     "archive_employee", "unarchive_employee", "send_my_mbo_for_review",
     "confirm_my_mbo_plan", "review_mentee_mbo", "save_mentee_mbo_plan",
-    "archive_employee", "unarchive_employee",
     "set_candidate_stage", "add_candidate_note", "match_candidates_again",
     "keep_candidate_resume",
 }
