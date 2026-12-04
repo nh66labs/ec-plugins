@@ -68,7 +68,7 @@ are open", "how is hiring going". include_closed adds closed jobs.
 
 CANDIDATES = f"""\
 A job's candidates, best match first: match, must-haves met, stage,
-whether the resume was checked, and each one's reference in [brackets].
+whether the resume was reviewed, and each one's reference in [brackets].
 HRMS admins only. Call it for "top candidates for Backend Engineer", "who
 is shortlisted". job is the title or reference. Filters: stage (new,
 shortlisted, rejected), min_match, all_must_haves; limit (10, at most 25).
@@ -216,7 +216,7 @@ def _candidate_line(c: dict[str, Any]) -> str:
     if c.get("checks"):
         parts.append(f"{int(c['checks'])} to check")
     parts.append(STAGE.get(_s(c.get("stage")), _s(c.get("stage"))))
-    parts.append("resume checked" if c.get("checked") else "resume not checked")
+    parts.append("resume reviewed" if c.get("checked") else "resume not reviewed")
     return " — ".join([parts[0], "; ".join(parts[1:])])
 
 
@@ -280,7 +280,9 @@ def sent_one(found: dict[str, Any]) -> str:
         )
     said = f"I've sent {name}'s formatted resume to your Slack messages as a Word file."
     if not found.get("checked"):
-        said += " It has not been checked against the uploaded file, so it may have reading errors."
+        said += (
+            " It has not been reviewed against the uploaded file, so it may have reading errors."
+        )
     return said + " Delete it when you no longer need it."
 
 
@@ -312,7 +314,7 @@ def sent_many(found: dict[str, Any]) -> str:
     if found.get("unchecked"):
         n = int(found["unchecked"])
         said += (
-            f" {n} {'has' if n == 1 else 'have'} not been checked against the uploaded file "
+            f" {n} {'has' if n == 1 else 'have'} not been reviewed against the uploaded file "
             "and may have reading errors."
         )
     return said + not_ready + " Delete the file when you no longer need it."

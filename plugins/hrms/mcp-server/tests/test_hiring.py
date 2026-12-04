@@ -57,10 +57,10 @@ def test_candidates_are_listed_as_the_hrms_has_them(client: TestClient, hrms: Fa
         "job": JOB, "candidates": [ASHA, RAVI], "fitting": 5, "to_match_again": 1,
     }
     said = text(call(client, "list_job_candidates", {"job": "backend"}))
-    first = "1. Asha Menon [11111111] — 86% match, 2 of 2 must-haves; shortlisted; resume checked"
+    first = "1. Asha Menon [11111111] — 86% match, 2 of 2 must-haves; shortlisted; resume reviewed"
     assert first in said
     # Not compared is never shown as a score.
-    assert "2. Ravi Kumar [22222222] — waiting to be compared; new; resume not checked" in said
+    assert "2. Ravi Kumar [22222222] — waiting to be compared; new; resume not reviewed" in said
     assert "0%" not in said
     assert "3 more not listed." in said and "1 candidate can be matched again" in said
     assert "/resumes/jobs" in said or "Resume tab" in said
@@ -98,12 +98,12 @@ def test_a_file_is_said_sent_only_when_it_was(client: TestClient, hrms: FakeHrms
     }
     said = text(call(client, "send_job_resumes", {"job": "b"}))
     assert "I've sent 2 resumes" in said and "Ravi Kumar" in said
-    assert "1 has not been checked" in said
+    assert "1 has not been reviewed" in said
     hrms.results["send_job_resumes"] = {
         "job": "Backend", "included": 1, "single": "Asha", "unchecked": 0, "not_ready": [],
     }
     said = text(call(client, "send_job_resumes", {"job": "b"}))
-    assert "as a Word file" in said and "ZIP" not in said and "not been checked" not in said
+    assert "as a Word file" in said and "ZIP" not in said and "not been reviewed" not in said
     hrms.results["send_candidate_resume"] = {"name": "Asha", "delivery_failed": True}
     said = text(call(client, "send_candidate_resume", {"candidate": "asha"}))
     assert said.startswith("I couldn't send") and "I've sent" not in said
