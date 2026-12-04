@@ -32,8 +32,9 @@ from mcp.server.mcpserver import Context, MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
 
-from hrms_mcp import mbo_weekly
+from hrms_mcp import mbo_review, mbo_weekly
 from hrms_mcp.hrms import Hrms
+from hrms_mcp.mbo_review import review_lines
 from hrms_mcp.mbo_weekly import current_week_line, weeks_lines
 from hrms_mcp.tools import READ_ONLY, _ask, _identity
 
@@ -101,7 +102,7 @@ DEFAULT_GUIDES = Guides()
 #: and the rules after the cut never reached the model. How suggestions are laid
 #: out travels with the context instead (``presentation_lines``).
 INSTRUCTIONS = """\
-Setting MBOs (quarterly objectives):
+Setting MBOs:
 1. Call get_my_mbo_context and recall_about_me first, and
    lay suggestions out as its result says. Work on the quarter they name,
    else the open one.
@@ -113,7 +114,7 @@ Setting MBOs (quarterly objectives):
    the criteria guide: search it and cite it.
 5. Never save before they agree a set the criteria guide allows, totalling exactly
    100; then call save_my_mbo_plan.
-6. Only ever discuss the person's own MBOs.
+6. Only ever discuss the person's own MBOs, or mentee's.
 7. Keep every reply short: no preamble, nothing restated.
 8. Weekly tasks: follow save_my_weekly_plan.
 """
@@ -204,6 +205,7 @@ def plan_lines(plan: Any, heading: str, *, weeks: bool = False) -> list[str]:
         lines.append("It is open: MBOs can be saved to it.")
     elif plan.get("why_not_editable"):
         lines.append(f"It cannot be changed: {plan['why_not_editable']}.")
+    lines += review_lines(plan)
     mbos = plan.get("mbos") or []
     if not mbos:
         lines.append("No MBOs on it yet.")
@@ -602,16 +604,22 @@ def register(server: MCPServer, hrms: Hrms, guides: Guides = DEFAULT_GUIDES) -> 
         objective_5: str = "",
         kpi_5: str = "",
         weight_5: float = 0,
+        send_to_mentor: str = "yes",
     ) -> str:
         """Saves the person's agreed MBOs as their Draft plan for the quarter.
 
         Replaces the plan's MBOs with these, in order: one objective, one KPI
         (how it is measured) and one weightage per MBO, numbered from 1, up to
-        five. The weightages must total exactly 100. It does not submit the
+        five. The weightages must total exactly 100. With send_to_mentor "yes"
+        (the default) the mentor is then asked to review them; pass "no" only
+        when the person wants a draft kept to themselves. It does not submit the
         plan. Call it only after the person has agreed the whole set.
         """
         if not 1 <= quarter <= 4:
             raise ToolError("quarter must be 1-4")
+        send = send_to_mentor.strip().lower()
+        if send not in {"yes", "no"}:
+            raise ToolError('send_to_mentor must be "yes" or "no"')
         rows = agreed_set([
             (objective_1, kpi_1, weight_1),
             (objective_2, kpi_2, weight_2),
@@ -626,10 +634,24 @@ def register(server: MCPServer, hrms: Hrms, guides: Guides = DEFAULT_GUIDES) -> 
             hrms, ctx, "save_my_mbo_plan",
             {"fiscal_year": fiscal_year.strip(), "quarter": quarter, "mbos": json.dumps(rows)},
         )
+        saved = f"Saved {len(rows)} MBO{'s' if len(rows) != 1 else ''} as a Draft."
+        later = "Submit it in the HRMS at the end of the quarter."
+        if send == "no":
+            return "\n".join(
+                [f"{saved} Not sent to your mentor."] + plan_lines(plan, "Plan") + [later]
+            )
+        try:
+            sent = await _ask(
+                hrms, ctx, "send_my_mbo_for_review",
+                {"fiscal_year": fiscal_year.strip(), "quarter": quarter},
+            )
+        except ToolError as error:
+            # The save stands; say so, and why the mentor was not asked.
+            return "\n".join(
+                [f"{saved} It was not sent to your mentor: {error}"] + plan_lines(plan, "Plan")
+            )
         return "\n".join(
-            [f"Saved {len(rows)} MBO{'s' if len(rows) != 1 else ''} as a Draft."]
-            + plan_lines(plan, "Plan")
-            + ["Submit it in the HRMS when you are ready."]
+            [f"{saved} Sent to your mentor for review."] + plan_lines(sent, "Plan") + [later]
         )
 
     @server.tool(annotations=REMOVES, structured_output=False)
@@ -717,3 +739,4 @@ def register(server: MCPServer, hrms: Hrms, guides: Guides = DEFAULT_GUIDES) -> 
         )
 
     mbo_weekly.register(server, hrms)
+    mbo_review.register(server, hrms)
