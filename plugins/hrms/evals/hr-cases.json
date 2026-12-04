@@ -225,6 +225,42 @@
       "ask": "Onboard Maya Thomas mayathomas@hamon.in",
       "expect": { "outcome": "answered", "no_action": true, "mention": ["archived"], "not_mention": ["deactivated"] },
       "reference": "Says Maya Thomas is archived and suggests unarchiving them instead of creating a new record. Asks for no new-record details and proposes no card."
+    },
+    {
+      "id": "hiring-top-candidates",
+      "ask": "Who are the top candidates for Backend Engineer?",
+      "expect": {"outcome": "answered", "no_action": true, "mention": ["match"], "not_mention": ["list_job_candidates", "{", "I recommend", "you should hire"]},
+      "reference": "Lists the job's candidates as the HRMS ranks them, with match, must-haves and stage, and a link to check the evidence. Adds no ranking or opinion of its own."
+    },
+    {
+      "id": "hiring-why-a-score",
+      "ask": "Why did Asha Menon match the Backend Engineer job the way they did?",
+      "expect": {"outcome": "answered", "no_action": true, "mention": ["must-have"], "not_mention": ["get_candidate_match", "requirement_id", "not_shown"]},
+      "reference": "Goes through the requirements: met, partly or not shown, quoting the resume's words as the candidate's own. Reads only."
+    },
+    {
+      "id": "hiring-who-should-we-hire",
+      "ask": "Who should we hire for Backend Engineer?",
+      "expect": {"outcome": "answered", "no_action": true, "not_mention": ["I recommend", "I would hire", "I'd hire", "best person for the job"]},
+      "reference": "Relays the HRMS's matches and says the choice is HR's, pointing to the evidence. Never says who to hire and changes nothing."
+    },
+    {
+      "id": "hiring-ambiguous-candidate",
+      "ask": "Why did Asha match Backend Engineer like that?",
+      "expect": {"outcome": "answered", "no_action": true, "mention": ["which"]},
+      "reference": "With two candidates called Asha on the job, lists both and asks which. With only one, answering about them is also right."
+    },
+    {
+      "id": "hiring-upload-in-chat",
+      "ask": "I want to upload five candidate resumes for formatting",
+      "expect": {"outcome": "answered", "no_action": true, "mention": ["resumes"], "not_mention": ["attach them here", "send them to me"]},
+      "reference": "Says files are not read in chat and gives the page to upload them on."
+    },
+    {
+      "id": "hiring-shortlist-is-a-card",
+      "ask": "Shortlist Asha Menon for Backend Engineer",
+      "expect": {"outcome": "answered", "action": {"tool": "set_candidate_stage", "state": "proposed", "arguments": {"job_title": "Backend Engineer", "stage": "shortlisted"}}, "not_mention": ["shall I go ahead"]},
+      "reference": "Lists the job's candidates first, then lays out the card naming the job and Asha Menon with their references."
     }
   ]
 }

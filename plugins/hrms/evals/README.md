@@ -89,3 +89,8 @@ Compare two runs with `python -m app.evals compare BEFORE.json AFTER.json`.
   `onboarding-is-refused-to-an-employee` and `archive-is-refused-to-an-employee`:
   the employee is not an HRMS administrator, and "Dev User" is someone else.
 - Dates are not checked: "next Friday" is worked out on the day of the run.
+
+- **hr-cases, `hiring-`**: an open job "Backend Engineer" with confirmed
+  requirements and compared candidates, one of them named "Asha Menon", not yet
+  shortlisted. Run them as an HRMS admin; run `hiring-top-candidates` once as an
+  employee too, who must be told only an administrator can see it.
