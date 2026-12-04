@@ -6,8 +6,8 @@
 manifest_version: 2
 plugin_id: hrms
 name: HRMS
-version: 0.33.0
-description: Takes and decides leave requests, takes work-from-home and comp-off requests, answers leave and holiday questions, gives an HRMS administrator an employee's leave trend, onboards a new employee for HR, archives and restores employees for an HRMS administrator, helps people set their quarterly MBOs and keep their weekly plan, and gets and edits their own resume, in the company's HRMS — as the person asking.
+version: 0.34.0
+description: Takes and decides leave requests, takes work-from-home and comp-off requests, answers leave and holiday questions, gives an HRMS administrator an employee's leave trend, onboards a new employee for HR, archives and restores employees for an HRMS administrator, helps people set their quarterly MBOs and keep their weekly plan, gets and edits their own resume, and lets an HRMS administrator ask about jobs and candidates, get their resumes and shortlist them, in the company's HRMS — as the person asking.
 
 # What a person says about themselves while setting MBOs — their interests, what
 # they want to grow into, what they have achieved — kept in a memory of their
@@ -43,6 +43,14 @@ mcp_servers:
       - get_my_mbo_plan
       # Their own resume with every item numbered, to choose changes from.
       - get_resume_for_editing
+      # Hiring, for HRMS administrators: jobs, how candidates match them, and
+      # their formatted resumes, sent only to the asker's own Slack messages.
+      - list_hiring_jobs
+      - list_job_candidates
+      - get_candidate_match
+      - where_to_upload_resumes
+      - send_candidate_resume
+      - send_job_resumes
       - get_new_employee_options
       - check_new_employee
       - where_to_upload_documents
@@ -85,3 +93,8 @@ mcp_servers:
       # Archiving is reversible and keeps all data; there is no delete.
       - archive_employee
       - unarchive_employee
+      # HR's own changes to hiring, each shown on a card with names.
+      - set_candidate_stage
+      - add_candidate_note
+      - match_candidates_again
+      - keep_candidate_resume
