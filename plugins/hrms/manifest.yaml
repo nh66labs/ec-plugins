@@ -6,7 +6,7 @@
 manifest_version: 2
 plugin_id: hrms
 name: HRMS
-version: 0.35.0
+version: 0.36.0
 description: Takes and decides leave requests, takes work-from-home and comp-off requests, answers leave and holiday questions, gives an HRMS administrator an employee's leave trend, onboards a new employee for HR, archives and restores employees for an HRMS administrator, helps people set their quarterly MBOs, have their mentor review them and keep their weekly plan, gets and edits their own resume, and lets an HRMS administrator ask about jobs and candidates, get their resumes and shortlist them, in the company's HRMS — as the person asking.
 
 # What a person says about themselves while setting MBOs — their interests, what

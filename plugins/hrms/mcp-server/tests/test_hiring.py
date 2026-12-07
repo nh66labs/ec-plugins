@@ -142,3 +142,25 @@ def test_changes_say_what_happened(client: TestClient, hrms: FakeHrms) -> None: 
     hrms.error = {"code": -32603, "message": "boom"}
     result = call(client, "set_candidate_stage", given)
     assert not result.get("isError") and text(result) == MAYBE_CHANGED
+
+
+def test_a_candidate_can_be_waitlisted(client: TestClient, hrms: FakeHrms) -> None:  # noqa: F811
+    given = {
+        "job_title": "Backend", "job_ref": "aaaaaaaa", "candidates": "Asha Menon [11111111]",
+        "stage": "waitlisted",
+    }
+    hrms.results["set_candidate_stage"] = {
+        "job": "Backend", "stage": "waitlisted", "moved": ["Asha Menon"], "already": [],
+    }
+    said = text(call(client, "set_candidate_stage", given))
+    assert said == "Marked as waitlisted for Backend: Asha Menon. Nothing was sent to them."
+    assert hrms.calls()[-1]["arguments"] == given
+
+    hrms.results["list_job_candidates"] = {
+        "job": JOB, "candidates": [{**ASHA, "stage": "waitlisted"}], "fitting": 1,
+        "to_match_again": 0,
+    }
+    listed = {"job": "Backend", "stage": "waitlisted"}
+    said = text(call(client, "list_job_candidates", listed))
+    assert "2 of 2 must-haves; waitlisted; resume reviewed" in said
+    assert hrms.calls()[-1]["arguments"]["stage"] == "waitlisted"
