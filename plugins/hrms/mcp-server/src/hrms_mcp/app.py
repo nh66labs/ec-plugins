@@ -23,6 +23,7 @@ from hrms_mcp import (
     archive,
     compoff,
     forms,
+    hiring,
     leave_calendar,
     mbo,
     my_onboarding,
@@ -52,7 +53,7 @@ def create_app(
     jira = JiraReader(hrms)
 
     server = MCPServer(
-        "HRMS", instructions=tools.INSTRUCTIONS + "\n" + mbo.INSTRUCTIONS, version="0.18.0"
+        "HRMS", instructions=tools.INSTRUCTIONS + "\n" + mbo.INSTRUCTIONS, version="0.19.0"
     )
     tools.register(server, hrms, jira)
     writes.register(server, hrms)
@@ -67,6 +68,7 @@ def create_app(
     onboarding_admin.register(server, hrms)
     archive.register(server, hrms)
     resume.register(server, hrms)
+    hiring.register(server, hrms, settings.hr_assist_dashboard_url)
     mbo.register(
         server, hrms, mbo.Guides.named(settings.mbo_acceptance_guide, settings.mbo_role_guide)
     )
