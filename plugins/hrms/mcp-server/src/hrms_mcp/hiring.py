@@ -46,7 +46,12 @@ MAYBE_CHANGED = (
     "Check the job in HR-Connect before trying again."
 )
 
-STAGE = {"new": "new", "shortlisted": "shortlisted", "waitlisted": "waitlisted", "rejected": "rejected"}
+STAGE = {
+    "new": "new",
+    "shortlisted": "shortlisted",
+    "waitlisted": "waitlisted",
+    "rejected": "rejected",
+}
 VERDICT = {"met": "Met", "partial": "Partly", "not_shown": "Not shown in the resume"}
 JOB_STATUS = {"draft": "requirements not confirmed", "open": "open", "closed": "closed"}
 
