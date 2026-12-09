@@ -77,7 +77,19 @@ whether the resume was reviewed, and each one's reference in [brackets].
 HRMS admins only. Call it for "top candidates for Backend Engineer", "who
 is shortlisted". job is the title or reference. Filters: stage (new,
 shortlisted, waitlisted, rejected), min_match, all_must_haves; limit (10, at most 25).
+Every resume is compared with every open job by itself ("compared
+automatically"); those that come to little are left off the list and the
+answer says how many — include_weak adds them, only when HR asks.
 If several jobs fit, ask which. {HONEST}
+{RELAY}"""
+
+BEST_JOBS = f"""\
+The open jobs one candidate has been compared with, the best fit first:
+match, must-haves met and where HR has put them. Every resume is compared
+with every open job by itself, so this answers "which job suits Asha" or
+"where does Ravi fit best". HRMS admins only. candidate is a name or
+reference; if several fit, ask which. A job still being compared is said
+so, with no match. {HONEST}
 {RELAY}"""
 
 MATCH = f"""\
@@ -191,12 +203,19 @@ def which(found: dict[str, Any]) -> str:
 
 
 def _job_line(job: dict[str, Any]) -> str:
-    return (
+    line = (
         f"{_s(job.get('title'))} [{_s(job.get('ref'))}] — "
         f"{JOB_STATUS.get(_s(job.get('status')), _s(job.get('status')))}; "
         f"{_count(job.get('candidates'), 'candidate')}, {int(job.get('compared') or 0)} compared, "
         f"{int(job.get('shortlisted') or 0)} shortlisted."
     )
+    if job.get("left_out"):
+        line += f" {_count(job['left_out'], 'weak match', 'weak matches')} left off the list."
+    if job.get("comparing"):
+        line += f" {int(job['comparing'])} still being compared."
+    if job.get("paused"):
+        line += " Comparing by itself is paused (switched off or at its daily limit)."
+    return line
 
 
 def jobs_answer(found: dict[str, Any]) -> str:
@@ -222,6 +241,8 @@ def _candidate_line(c: dict[str, Any]) -> str:
     if c.get("checks"):
         parts.append(f"{int(c['checks'])} to check")
     parts.append(STAGE.get(_s(c.get("stage")), _s(c.get("stage"))))
+    if c.get("source") == "auto":
+        parts.append("compared automatically")
     parts.append("resume reviewed" if c.get("checked") else "resume not reviewed")
     return " — ".join([parts[0], "; ".join(parts[1:])])
 
@@ -246,6 +267,32 @@ def candidates_answer(found: dict[str, Any], dashboard: str) -> str:
         "A match is how much of the requirements a resume shows; check the evidence: "
         + _page(dashboard, _s(job.get("id")))
     )
+    return "\n".join(said)
+
+
+def best_jobs_answer(found: dict[str, Any]) -> str:
+    who = _data(found.get("candidate"))
+    jobs = _rows(found.get("jobs"))
+    name = f"{_s(who.get('name'))} [{_s(who.get('ref'))}]"
+    if not jobs:
+        return f"{name} has not been compared with an open job yet."
+    said = [f"{name} against the open jobs, best fit first:"]
+    for n, j in enumerate(jobs, 1):
+        parts = []
+        if j.get("score") is not None and j.get("state") != "waiting to be compared":
+            match = f"{int(j.get('score') or 0)}% match"
+            if j.get("musts_total"):
+                match += f", {int(j.get('musts_met') or 0)} of {int(j['musts_total'])} must-haves"
+            parts.append(match)
+        if _s(j.get("state")) != "compared":
+            parts.append(_s(j.get("state")))
+        parts.append(STAGE.get(_s(j.get("stage")), _s(j.get("stage"))))
+        if j.get("source") == "auto":
+            parts.append("compared automatically")
+        said.append(f"{n}. {_s(j.get('title'))} [{_s(j.get('ref'))}] — {'; '.join(parts)}")
+    more = int(found.get("compared_with") or 0) - len(jobs)
+    if more > 0:
+        said.append(f"{more} more not listed.")
     return "\n".join(said)
 
 
@@ -424,13 +471,20 @@ def register(server: MCPServer, hrms: Hrms, dashboard_url: str = "") -> None:
         min_match: int = 0,
         all_must_haves: bool = False,
         limit: int = 0,
+        include_weak: bool = False,
     ) -> str:
         arguments = {
             "job": job, "stage": stage, "min_match": min_match,
-            "all_must_haves": all_must_haves, "limit": limit,
+            "all_must_haves": all_must_haves, "limit": limit, "include_weak": include_weak,
         }
         return await _read(
             ctx, "list_job_candidates", arguments, lambda f: candidates_answer(f, dashboard_url)
+        )
+
+    @server.tool(description=BEST_JOBS, annotations=READ_ONLY, structured_output=False)
+    async def best_jobs_for_candidate(candidate: str, ctx: Context) -> str:
+        return await _read(
+            ctx, "best_jobs_for_candidate", {"candidate": candidate}, best_jobs_answer
         )
 
     @server.tool(description=MATCH, annotations=READ_ONLY, structured_output=False)
