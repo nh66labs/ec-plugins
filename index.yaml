@@ -61,7 +61,7 @@ mcp_servers:
     name: HRMS MCP server
     summary: Leave, work-from-home, comp-off, MBO, onboarding, employee archive and hiring tools in front of the HRMS — read, file, decide, set MBOs, create new employees, archive and restore them — acting as the person asking; and a month's leave calendar for the client timesheet.
     source: plugins/hrms/mcp-server
-    image: ghcr.io/nh66labs/ec-hrms-mcp:0.39.0
+    image: ghcr.io/nh66labs/ec-hrms-mcp:0.40.0
 
 connectors:
   - connector_id: apollo
