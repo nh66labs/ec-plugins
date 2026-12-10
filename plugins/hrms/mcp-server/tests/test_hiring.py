@@ -37,6 +37,7 @@ def test_only_an_admin_sees_or_changes_anything(client: TestClient, hrms: FakeHr
         "list_hiring_jobs": {},
         "list_job_candidates": {"job": "Backend"},
         "get_candidate_match": {"job": "Backend", "candidate": "Asha"},
+        "best_jobs_for_candidate": {"candidate": "Asha"},
         "where_to_upload_resumes": {},
         "send_candidate_resume": {"candidate": "Asha"},
         "send_job_resumes": {"job": "Backend"},
@@ -164,3 +165,54 @@ def test_a_candidate_can_be_waitlisted(client: TestClient, hrms: FakeHrms) -> No
     said = text(call(client, "list_job_candidates", listed))
     assert "2 of 2 must-haves; waitlisted; resume reviewed" in said
     assert hrms.calls()[-1]["arguments"]["stage"] == "waitlisted"
+
+
+def test_jobs_for_a_candidate_are_listed_best_fit_first(client: TestClient, hrms: FakeHrms) -> None:  # noqa: F811
+    hrms.results["best_jobs_for_candidate"] = {
+        "candidate": {"ref": "11111111", "name": "Asha Menon"},
+        "jobs": [
+            {"ref": "aaaaaaaa", "title": "Backend Engineer", "stage": "new", "state": "compared",
+             "score": 92, "musts_met": 4, "musts_total": 4, "source": "auto"},
+            {"ref": "bbbbbbbb", "title": "QA Lead", "stage": "shortlisted",
+             "state": "waiting to be compared"},
+        ],
+        "compared_with": 3,
+    }
+    said = text(call(client, "best_jobs_for_candidate", {"candidate": "asha"}))
+    assert (
+        "1. Backend Engineer [aaaaaaaa] — 92% match, 4 of 4 must-haves; new; "
+        "compared automatically"
+    ) in said
+    assert "2. QA Lead [bbbbbbbb] — waiting to be compared; shortlisted" in said
+    assert "1 more not listed." in said
+    hrms.results["best_jobs_for_candidate"] = {
+        "candidate": {"ref": "11111111", "name": "Asha Menon"}, "jobs": [], "compared_with": 0,
+    }
+    assert "has not been compared with an open job yet" in text(
+        call(client, "best_jobs_for_candidate", {"candidate": "asha"})
+    )
+    hrms.results["best_jobs_for_candidate"] = {"several_candidates": [
+        {"ref": "11111111", "name": "Asha Menon", "file": "a.pdf"},
+    ]}
+    assert "ask which one" in text(call(client, "best_jobs_for_candidate", {"candidate": "a"}))
+
+
+def test_automatic_comparing_is_said_on_a_jobs_list(client: TestClient, hrms: FakeHrms) -> None:  # noqa: F811
+    job = {**JOB, "left_out": 4, "comparing": 2, "paused": True}
+    auto = {**ASHA, "source": "auto"}
+    hrms.results["list_job_candidates"] = {
+        "job": job, "candidates": [auto], "fitting": 1, "to_match_again": 0,
+    }
+    said = text(call(client, "list_job_candidates", {"job": "backend"}))
+    assert "4 weak matches left off the list." in said
+    assert "2 still being compared." in said
+    assert "paused" in said
+    assert "compared automatically" in said
+    assert hrms.calls()[-1]["arguments"]["include_weak"] is False
+    # With the weak ones asked for, the HRMS leaves nothing off and says nothing of it.
+    hrms.results["list_job_candidates"] = {
+        "job": {**JOB, "candidates": 6}, "candidates": [auto], "fitting": 1, "to_match_again": 0,
+    }
+    said = text(call(client, "list_job_candidates", {"job": "backend", "include_weak": True}))
+    assert "left off" not in said
+    assert hrms.calls()[-1]["arguments"]["include_weak"] is True
