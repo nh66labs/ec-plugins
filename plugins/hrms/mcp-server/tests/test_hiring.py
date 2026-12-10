@@ -179,7 +179,10 @@ def test_jobs_for_a_candidate_are_listed_best_fit_first(client: TestClient, hrms
         "compared_with": 3,
     }
     said = text(call(client, "best_jobs_for_candidate", {"candidate": "asha"}))
-    assert "1. Backend Engineer [aaaaaaaa] — 92% match, 4 of 4 must-haves; new; compared automatically" in said
+    assert (
+        "1. Backend Engineer [aaaaaaaa] — 92% match, 4 of 4 must-haves; new; "
+        "compared automatically"
+    ) in said
     assert "2. QA Lead [bbbbbbbb] — waiting to be compared; shortlisted" in said
     assert "1 more not listed." in said
     hrms.results["best_jobs_for_candidate"] = {
