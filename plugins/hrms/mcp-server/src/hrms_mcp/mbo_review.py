@@ -30,7 +30,12 @@ REPLACES = ToolAnnotations(
     readOnlyHint=False, destructiveHint=True, idempotentHint=True, openWorldHint=False
 )
 
-DECISIONS = {"approve", "request_changes"}
+DECISIONS = {
+    "approve": "Approved.",
+    "request_changes": "Sent back with your comment.",
+    "allow_change": "Allowed. They can change their goals and weekly plan now.",
+    "decline_change": "Declined. Their goals and weekly plan stay as they are.",
+}
 
 
 def review_lines(plan: Any) -> list[str]:
@@ -40,19 +45,21 @@ def review_lines(plan: Any) -> list[str]:
     if not isinstance(review, dict):
         return []
     status, revision = review.get("status", "unknown"), review.get("revision", 0)
-    line = f"Mentor review: {status} (revision {revision})."
-    if review.get("overdue"):
-        line += " Approval is overdue; HR can approve or move the date."
-    lines = [line]
+    lines = [f"Mentor review: {status} (revision {revision})."]
     if review.get("mentor_comment"):
         by = f" from {review['reviewed_by']}" if review.get("reviewed_by") else ""
         lines.append(f"Comment{by}: {review['mentor_comment']}")
-    if review.get("mentor_must_approve_by"):
-        lines.append(f"The mentor must approve by {review['mentor_must_approve_by']}.")
-    if review.get("goals_locked"):
-        lines.append("The goals are locked; HR can unlock them.")
-    elif review.get("goals_editable_until"):
-        lines.append(f"The goals can be changed until {review['goals_editable_until']}.")
+    last_day = review.get("last_day_to_set_goals_and_weekly_plan")
+    if last_day:
+        lines.append(f"Last day to set the goals and weekly plan: {last_day}.")
+    if review.get("change_request"):
+        reason = review.get("change_reason", "")
+        lines.append(f"Change request: {review['change_request']}. Reason: {reason}")
+    if review.get("goals_and_weekly_plan_locked"):
+        lines.append(
+            "The goals and weekly plan are locked. To change them, the person asks "
+            "their mentor with request_my_mbo_change. Weeks can still be marked done."
+        )
     return lines
 
 
@@ -78,10 +85,11 @@ def register(server: MCPServer, hrms: Hrms) -> None:
 
     @server.tool(annotations=STEPS, structured_output=False)
     async def send_my_mbo_for_review(fiscal_year: str, quarter: int, ctx: Context) -> str:
-        """Sends the person's saved MBOs to their mentor, who is notified.
+        """Sends the person's saved MBOs and weekly plan together to their
+        mentor, who is notified. Every MBO needs at least one week planned.
 
-        Use it for goals already saved: after correcting what the mentor asked
-        for, or when they saved without sending. Sending twice does nothing.
+        Use it once both are saved: the first time, after corrections the mentor
+        asked for, or after a change the mentor allowed. Sending twice does nothing.
         """
         plan = await _ask(hrms, ctx, "send_my_mbo_for_review", period(fiscal_year, quarter))
         return "\n".join(["Sent to your mentor."] + plan_lines(plan, "Plan"))
@@ -91,12 +99,28 @@ def register(server: MCPServer, hrms: Hrms) -> None:
         """Confirms the person's mentor-approved MBOs.
 
         Only when they ask to confirm. Show the approved goals first, with
-        get_my_mbo_plan, since the mentor may have edited them. For seven days
-        after the first confirmation the goals can still be changed (a change
-        needs the mentor again); then they are locked.
+        get_my_mbo_plan, since the mentor may have edited them.
         """
         plan = await _ask(hrms, ctx, "confirm_my_mbo_plan", period(fiscal_year, quarter))
         return "\n".join(["Confirmed."] + plan_lines(plan, "Plan"))
+
+    @server.tool(annotations=STEPS, structured_output=False)
+    async def request_my_mbo_change(
+        fiscal_year: str, quarter: int, reason: str, ctx: Context
+    ) -> str:
+        """Asks the person's mentor to allow changes to their MBOs or weekly plan.
+
+        For goals or weekly tasks that are locked because the last day for
+        setting them has passed. reason is why they need the change, in their
+        own words: ask them if they have not said. Nothing can be changed until
+        the mentor allows it, and it locks again once the mentor approves the changes.
+        """
+        if not reason.strip():
+            raise ToolError("Say why the change is needed.")
+        plan = await _ask(hrms, ctx, "request_my_mbo_change", {
+            **period(fiscal_year, quarter), "reason": reason.strip(),
+        })
+        return "\n".join(["Asked your mentor."] + plan_lines(plan, "Plan"))
 
     @server.tool(annotations=READ_ONLY, structured_output=False)
     async def get_mentee_mbo_plans(
@@ -127,8 +151,8 @@ def register(server: MCPServer, hrms: Hrms) -> None:
         for row in rows:
             review = row.get("mentor_review") or {}
             status = review.get("status") or "No plan yet"
-            overdue = " (overdue)" if review.get("overdue") else ""
-            lines.append(f"- {row.get('mentee', '')}: {status}{overdue}")
+            asks = " (asks to change their goals)" if review.get("change_reason") else ""
+            lines.append(f"- {row.get('mentee', '')}: {status}{asks}")
         return "\n".join(lines)
 
     @server.tool(annotations=STEPS, structured_output=False)
@@ -141,23 +165,26 @@ def register(server: MCPServer, hrms: Hrms) -> None:
         ctx: Context,
         comment: str = "",
     ) -> str:
-        """For a mentor: approves a mentee's MBOs, or sends them back.
+        """For a mentor: approves a mentee's MBOs and weekly plan, sends them
+        back, or answers the mentee's request to change them.
 
-        decision is "approve" or "request_changes"; a request needs a comment
-        saying what to change, in the mentor's own words. revision is the one
+        decision is "approve", "request_changes" (needs a comment saying what
+        to change, in the mentor's own words), "allow_change" or
+        "decline_change" (for a waiting change request). revision is the one
         get_mentee_mbo_plans showed with the goals the mentor decided on. Only
         on the mentor's clear decision.
         """
         if decision not in DECISIONS:
-            raise ToolError('decision must be "approve" or "request_changes"')
+            raise ToolError(
+                'decision must be "approve", "request_changes", "allow_change" or "decline_change"'
+            )
         if decision == "request_changes" and not comment.strip():
             raise ToolError("Say what should change.")
         result = await _ask(hrms, ctx, "review_mentee_mbo", {
             **period(fiscal_year, quarter), "mentee": named(mentee),
             "decision": decision, "revision": revision, "comment": comment.strip(),
         })
-        done = "Approved." if decision == "approve" else "Sent back with your comment."
-        return "\n".join([done] + mentee_lines(result))
+        return "\n".join([DECISIONS[decision]] + mentee_lines(result))
 
     @server.tool(annotations=REPLACES, structured_output=False)
     async def save_mentee_mbo_plan(

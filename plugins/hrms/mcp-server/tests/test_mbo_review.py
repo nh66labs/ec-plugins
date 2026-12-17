@@ -18,7 +18,7 @@ REVIEWED = {
     "mentor_review": {
         "status": "Changes requested by the mentor", "revision": 3,
         "mentor_comment": "Add a date", "reviewed_by": "Mira",
-        "mentor_must_approve_by": "2026-11-14", "goals_locked": False,
+        "last_day_to_set_goals_and_weekly_plan": "2027-01-08", "goals_locked": False,
     },
 }
 GOALS = {
@@ -51,7 +51,7 @@ def test_a_plan_says_where_the_review_stands(
     said = text(call(client, "get_my_mbo_plan", {}))
     assert "Mentor review: Changes requested by the mentor (revision 3)." in said
     assert "Comment from Mira: Add a date" in said
-    assert "approve by 2026-11-14" in said
+    assert "Last day to set the goals and weekly plan: 2027-01-08." in said
 
 
 def test_a_mentor_lists_reads_and_decides(

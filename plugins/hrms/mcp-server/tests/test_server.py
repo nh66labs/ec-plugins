@@ -190,7 +190,7 @@ WRITES = {
     "retry_onboarding_step", "mark_onboarding_step_not_required", "require_onboarding_step",
     "start_onboarding", "start_profile_update", "save_resume_wording", "edit_my_resume",
     "archive_employee", "unarchive_employee", "send_my_mbo_for_review",
-    "confirm_my_mbo_plan", "review_mentee_mbo", "save_mentee_mbo_plan",
+    "confirm_my_mbo_plan", "request_my_mbo_change", "review_mentee_mbo", "save_mentee_mbo_plan",
     "set_candidate_stage", "add_candidate_note", "match_candidates_again",
     "keep_candidate_resume",
 }
