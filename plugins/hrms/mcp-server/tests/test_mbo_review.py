@@ -37,11 +37,12 @@ def test_saving_sends_to_the_mentor_unless_a_draft_is_wanted(
     mbo_hrms.results["send_my_mbo_for_review"] = REVIEWED
     said = text(call(client, "save_my_mbo_plan", GOALS))
     assert "Sent to your mentor" in said
-    assert asked(mbo_hrms) == ["save_my_mbo_plan", "send_my_mbo_for_review"]
+    # The KPI names a date, so the plan's own quarter dates are read first.
+    assert asked(mbo_hrms) == ["get_my_mbo_plan", "save_my_mbo_plan", "send_my_mbo_for_review"]
     mbo_hrms.requests.clear()
     said = text(call(client, "save_my_mbo_plan", {**GOALS, "send_to_mentor": "no"}))
     assert "Not sent to your mentor" in said
-    assert asked(mbo_hrms) == ["save_my_mbo_plan"]
+    assert asked(mbo_hrms) == ["get_my_mbo_plan", "save_my_mbo_plan"]
 
 
 def test_a_plan_says_where_the_review_stands(
