@@ -123,13 +123,13 @@ Setting MBOs:
 # ---- the period ---------------------------------------------------------------
 
 
-#: The quarters' windows as the HRMS names them (the 15th is the cutoff):
-#: month and day of the start and end, and whether the end is the next year.
+#: The dates the HRMS gives a quarter's plan (calendar months; April starts the
+#: year): month and day of the start and end. Used when a plan carries none.
 QUARTER_WINDOWS = {
-    1: ((4, 1), (6, 15), False),
-    2: ((6, 16), (9, 15), False),
-    3: ((9, 16), (12, 15), False),
-    4: ((12, 16), (3, 15), True),
+    1: ((4, 1), (6, 30)),
+    2: ((7, 1), (9, 30)),
+    3: ((10, 1), (12, 31)),
+    4: ((1, 1), (3, 31)),
 }
 
 
@@ -144,11 +144,11 @@ def period_dates(plan: dict[str, Any]) -> tuple[date, date] | None:
             pass
     try:
         year = int(str(plan.get("fiscal_year", "")).split("-")[0])
-        (sm, sd), (em, ed), next_year = QUARTER_WINDOWS[int(plan.get("quarter") or 0)]
+        (sm, sd), (em, ed) = QUARTER_WINDOWS[int(plan.get("quarter") or 0)]
     except (ValueError, KeyError, TypeError):
         return None
     start_year = year + (1 if sm < 4 else 0)
-    end_year = year + (1 if next_year or em < 4 else 0)
+    end_year = year + (1 if em < 4 else 0)
     return date(start_year, sm, sd), date(end_year, em, ed)
 
 
@@ -627,9 +627,13 @@ def register(server: MCPServer, hrms: Hrms, guides: Guides = DEFAULT_GUIDES) -> 
             (objective_4, kpi_4, weight_4),
             (objective_5, kpi_5, weight_5),
         ])
-        window = period_dates({"fiscal_year": fiscal_year.strip(), "quarter": quarter})
-        if window and (why := late_kpi(rows, window[1])):
-            raise ToolError(why)
+        asked = {"fiscal_year": fiscal_year.strip(), "quarter": quarter}
+        if any(kpi_dates(row["kpi"]) for row in rows):
+            # The plan's own dates in the HRMS decide, as HR may have moved them.
+            plan = await _ask(hrms, ctx, "get_my_mbo_plan", asked)
+            window = period_dates({**asked, **(plan if isinstance(plan, dict) else {})})
+            if window and (why := late_kpi(rows, window[1])):
+                raise ToolError(why)
         plan = await _ask(
             hrms, ctx, "save_my_mbo_plan",
             {"fiscal_year": fiscal_year.strip(), "quarter": quarter, "mbos": json.dumps(rows)},

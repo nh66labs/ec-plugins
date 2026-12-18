@@ -47,9 +47,9 @@ designation (see *Role expectations by designation*).
 - Not acceptable: an objective unrelated to their project or role.
 
 ### Time-bound
-Every date falls inside the quarter being set. The quarters run on the
-HRMS's cut-off (Q1: 1 Apr – 15 Jun, Q2: 16 Jun – 15 Sep, Q3: 16 Sep – 15 Dec,
-Q4: 16 Dec – 15 Mar).
+Every date falls inside the quarter being set. The quarters are the HRMS's
+(Q1: 1 Apr – 30 Jun, Q2: 1 Jul – 30 Sep, Q3: 1 Oct – 31 Dec,
+Q4: 1 Jan – 31 Mar).
 
 - Good: *by 30 Nov 2026*.
 - Not acceptable: *by next year*, or no date.

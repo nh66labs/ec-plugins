@@ -88,7 +88,7 @@ def named(mentee: str) -> str:
 
 
 def register(server: MCPServer, hrms: Hrms) -> None:
-    from hrms_mcp.mbo import agreed_set, late_kpi, period_dates, plan_lines
+    from hrms_mcp.mbo import agreed_set, kpi_dates, late_kpi, period_dates, plan_lines
 
     def mentee_lines(result: Any) -> list[str]:
         if not isinstance(result, dict):
@@ -279,9 +279,15 @@ def register(server: MCPServer, hrms: Hrms) -> None:
             (objective_4, kpi_4, weight_4),
             (objective_5, kpi_5, weight_5),
         ])
-        window = period_dates(arguments)
-        if window and (why := late_kpi(rows, window[1])):
-            raise ToolError(why)
+        if any(kpi_dates(row["kpi"]) for row in rows):
+            # The mentee's plan's own dates in the HRMS decide, as for their own.
+            found = await _ask(hrms, ctx, "get_mentee_mbo_plans", {
+                **arguments, "mentee": named(mentee),
+            })
+            plan = found.get("plan") if isinstance(found, dict) else None
+            window = period_dates({**arguments, **(plan or {})})
+            if window and (why := late_kpi(rows, window[1])):
+                raise ToolError(why)
         result = await _ask(hrms, ctx, "save_mentee_mbo_plan", {
             **arguments, "mentee": named(mentee), "revision": revision,
             "mbos": json.dumps(rows),

@@ -158,14 +158,14 @@ def test_the_context_gathers_what_the_hrms_knows_as_lines(client, mbo_hrms) -> N
     said = text(call(client, "get_my_mbo_context"))
 
     assert "Designation: Software Engineer" in said and "Mentor: Mira" in said
-    assert "This quarter's plan (Q3 2026-27, 16 Sep 2026 to 15 Dec 2026): Draft." in said
+    assert "This quarter's plan (Q3 2026-27, 01 Oct 2026 to 31 Dec 2026): Draft." in said
     assert "It is open" in said
-    assert "Last quarter's plan (Q2 2026-27, 16 Jun 2026 to 15 Sep 2026): Evaluated." in said
+    assert "Last quarter's plan (Q2 2026-27, 01 Jul 2026 to 30 Sep 2026): Evaluated." in said
     assert "Learn the billing module" in said and "manager rating 80" in said
     assert "Phoenix: Billing platform rewrite (managed by Priya)" in said
     assert "Phoenix: 13 hours" in said and "Training: 2 hours" in said
     assert "invoice API" in said
-    assert "Next quarter's plan (Q4 2026-27, 16 Dec 2026 to 15 Mar 2027): Not started." in said
+    assert "Next quarter's plan (Q4 2026-27, 01 Jan 2027 to 31 Mar 2027): Not started." in said
 
 
 def test_the_context_ends_with_how_to_present_suggestions(client, mbo_hrms) -> None:  # noqa: F811
@@ -174,7 +174,7 @@ def test_the_context_ends_with_how_to_present_suggestions(client, mbo_hrms) -> N
     guide = said[said.index("How to present suggestions"):]
 
     # KPI dates are this quarter's, the open one.
-    assert "between 16 Sep 2026 and 15 Dec 2026" in guide
+    assert "between 01 Oct 2026 and 31 Dec 2026" in guide
     assert "weightages total exactly 100" in guide
     assert "No tables" in guide and "no list of sources" in guide
     assert "Mention no other Slack activity" in guide
@@ -215,7 +215,7 @@ def test_the_guide_dates_kpis_in_next_quarter_when_only_it_is_open(
     closed = {**PLAN, "status": "Submitted", "can_edit": False}
     _plans(mbo_hrms, closed, PREVIOUS, {**NEXT, "can_edit": True})
     said = text(call(client, "get_my_mbo_context"))
-    assert "between 16 Dec 2026 and 15 Mar 2027" in said
+    assert "between 01 Jan 2027 and 31 Mar 2027" in said
 
 
 def test_the_guide_names_no_dates_when_no_plan_is_open(client, mbo_hrms) -> None:  # noqa: F811
@@ -308,8 +308,8 @@ def test_a_save_sends_the_agreed_set_as_the_hrms_takes_it(client, mbo_hrms) -> N
           "weight_3": 40}, "without gaps"),
         ({"quarter": 5}, "quarter must be 1-4"),
         # Found live: a certification dated after a quarter ending 15 Dec.
-        ({"kpi_2": "Certificate in hand by 31 Dec 2026"}, "after the quarter ends on 15 Dec 2026"),
-        ({"kpi_2": "Done by 2026-12-16"}, "MBO 2's KPI is dated 16 Dec 2026"),
+        ({"kpi_2": "Certificate in hand by 15 Jan 2027"}, "after the quarter ends on 31 Dec 2026"),
+        ({"kpi_2": "Done by 2027-01-01"}, "MBO 2's KPI is dated 01 Jan 2027"),
     ],
 )
 def test_an_incomplete_set_is_refused_before_the_hrms(
@@ -490,8 +490,8 @@ def test_recent_work_keeps_distinct_notes_newest_first() -> None:
 def test_a_plan_period_is_its_own_dates_else_the_hrms_window() -> None:
     assert mbo.period_of({"period_start": "2026-07-01", "period_end": "2026-09-30",
                           "fiscal_year": "2026-27", "quarter": 2}) == "01 Jul 2026 to 30 Sep 2026"
-    assert mbo.period_of({"fiscal_year": "2026-27", "quarter": 1}) == "01 Apr 2026 to 15 Jun 2026"
-    assert mbo.period_of({"fiscal_year": "2026-27", "quarter": 4}) == "16 Dec 2026 to 15 Mar 2027"
+    assert mbo.period_of({"fiscal_year": "2026-27", "quarter": 1}) == "01 Apr 2026 to 30 Jun 2026"
+    assert mbo.period_of({"fiscal_year": "2026-27", "quarter": 4}) == "01 Jan 2027 to 31 Mar 2027"
     assert mbo.period_of({"fiscal_year": "?", "quarter": 9}) == ""
 
 
@@ -504,7 +504,7 @@ def test_the_coaching_keeps_deadlines_inside_the_period() -> None:
     plan = {"fiscal_year": "2026-27", "quarter": 3, "can_edit": True}
     lines = mbo.presentation_lines(plan, date(2026, 9, 20))
     assert (
-        "  - KPI: a number or a date between 16 Sep 2026 and 15 Dec 2026, at most 12 words"
+        "  - KPI: a number or a date between 01 Oct 2026 and 31 Dec 2026, at most 12 words"
         in lines
     )
     assert not any("period end" in line for line in lines)
@@ -519,25 +519,25 @@ def test_the_coaching_keeps_deadlines_inside_the_period() -> None:
 def test_the_coaching_warns_when_the_period_is_nearly_over_or_over() -> None:
     plan = {"fiscal_year": "2026-27", "quarter": 3, "can_edit": True}
     assert (
-        "- Its period ends on 15 Dec 2026, 3 days from now: say so before suggesting, and keep"
-        " targets to what fits." in mbo.presentation_lines(plan, date(2026, 12, 12))
+        "- Its period ends on 31 Dec 2026, 3 days from now: say so before suggesting, and keep"
+        " targets to what fits." in mbo.presentation_lines(plan, date(2026, 12, 28))
     )
-    assert "- Its period ended on 15 Dec 2026: say so before suggesting." in (
-        mbo.presentation_lines(plan, date(2026, 12, 20))
+    assert "- Its period ended on 31 Dec 2026: say so before suggesting." in (
+        mbo.presentation_lines(plan, date(2027, 1, 5))
     )
     assert (
         "- Its period ends today: say so before suggesting, and keep targets to what fits."
-        in mbo.presentation_lines(plan, date(2026, 12, 15))
+        in mbo.presentation_lines(plan, date(2026, 12, 31))
     )
 
 
 def test_with_both_quarters_open_the_coaching_gives_each_ones_dates_and_save() -> None:
     this = {"fiscal_year": "2026-27", "quarter": 3, "can_edit": True}
     following = {"fiscal_year": "2026-27", "quarter": 4, "can_edit": True}
-    said = "\n".join(mbo.presentation_lines(this, date(2026, 12, 12), other=following))
-    assert "this quarter: 16 Sep 2026 to 15 Dec 2026; next: 16 Dec 2026 to 15 Mar 2027" in said
+    said = "\n".join(mbo.presentation_lines(this, date(2026, 12, 28), other=following))
+    assert "this quarter: 01 Oct 2026 to 31 Dec 2026; next: 01 Jan 2027 to 31 Mar 2027" in said
     assert 'next quarter\'s, if they named it: fiscal_year "2026-27", quarter 4' in said
-    assert "- If working on this quarter: its period ends on 15 Dec 2026" in said
+    assert "- If working on this quarter: its period ends on 31 Dec 2026" in said
 
 
 def test_a_plan_without_a_quarter_still_gives_the_coaching() -> None:
@@ -641,6 +641,15 @@ def test_a_set_inside_the_quarter_saves(client, mbo_hrms) -> None:  # noqa: F811
     assert mbo_hrms.calls()[-2]["name"] == "save_my_mbo_plan"
 
 
+def test_the_plans_own_dates_in_the_hrms_decide(client, mbo_hrms) -> None:  # noqa: F811
+    mbo_hrms.results["get_my_mbo_plan"] = {
+        **PLAN, "period_start": "2026-10-01", "period_end": "2026-12-20",
+    }
+    late = call(client, "save_my_mbo_plan", {**AGREED, "kpi_1": "Released by 28 Dec 2026"})
+    assert late["isError"] and "ends on 20 Dec 2026" in text(late)
+    assert all(c["name"] != "save_my_mbo_plan" for c in mbo_hrms.calls())
+
+
 def test_the_coaching_names_the_quarters_last_day() -> None:
     lines = "\n".join(mbo.presentation_lines(PLAN, date(2026, 10, 1)))
-    assert "never after 15 Dec 2026" in lines
+    assert "never after 31 Dec 2026" in lines
