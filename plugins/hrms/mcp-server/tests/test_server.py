@@ -191,6 +191,7 @@ WRITES = {
     "start_onboarding", "start_profile_update", "save_resume_wording", "edit_my_resume",
     "archive_employee", "unarchive_employee", "send_my_mbo_for_review",
     "confirm_my_mbo_plan", "request_my_mbo_change", "review_mentee_mbo", "save_mentee_mbo_plan",
+    "submit_my_mbo_for_evaluation", "review_mentee_final_mbo",
     "set_candidate_stage", "add_candidate_note", "match_candidates_again",
     "keep_candidate_resume",
 }

@@ -60,6 +60,18 @@ def review_lines(plan: Any) -> list[str]:
             "The goals and weekly plan are locked. To change them, the person asks "
             "their mentor with request_my_mbo_change. Weeks can still be marked done."
         )
+    return lines + final_lines(review)
+
+
+def final_lines(review: dict[str, Any]) -> list[str]:
+    """Where the end-of-quarter review stands, as lines; none from an HRMS that
+    has no final review yet."""
+    if not review.get("final_review"):
+        return []
+    revision = review.get("final_review_revision", 0)
+    lines = [f"Final review: {review['final_review']} (revision {revision})."]
+    if review.get("final_review_comment"):
+        lines.append(f"Final review comment: {review['final_review_comment']}")
     return lines
 
 
@@ -122,6 +134,48 @@ def register(server: MCPServer, hrms: Hrms) -> None:
         })
         return "\n".join(["Asked your mentor."] + plan_lines(plan, "Plan"))
 
+    @server.tool(annotations=REPLACES, structured_output=False)
+    async def submit_my_mbo_for_evaluation(fiscal_year: str, quarter: int, ctx: Context) -> str:
+        """Submits the person's MBOs for evaluation, at the end of the quarter.
+
+        It goes to their mentor first, who confirms it or suggests changes; the
+        mentor's confirmation sends it to HR. The person cannot change it while
+        the mentor has it, and after it reaches HR only HR can unlock it. Only
+        when the person has clearly asked to submit.
+        """
+        plan = await _ask(hrms, ctx, "submit_my_mbo_for_evaluation", period(fiscal_year, quarter))
+        return "\n".join(["Sent to your mentor to confirm."] + plan_lines(plan, "Plan"))
+
+    @server.tool(annotations=STEPS, structured_output=False)
+    async def review_mentee_final_mbo(
+        fiscal_year: str,
+        quarter: int,
+        mentee: str,
+        decision: str,
+        revision: int,
+        ctx: Context,
+        comment: str = "",
+    ) -> str:
+        """For a mentor: answers a mentee's Submit for Evaluation.
+
+        decision is "approve" (confirms it and submits it to HR; neither can
+        change it afterwards) or "send_back" (suggests changes: needs a comment
+        saying what to change, in the mentor's own words). revision is the final
+        review revision get_mentee_mbo_plans showed. Show the goals and their
+        progress first. Only on the mentor's clear decision.
+        """
+        if decision not in ("approve", "send_back"):
+            raise ToolError('decision must be "approve" or "send_back"')
+        if decision == "send_back" and not comment.strip():
+            raise ToolError("Say what should change.")
+        result = await _ask(hrms, ctx, "review_mentee_final_mbo", {
+            **period(fiscal_year, quarter), "mentee": named(mentee),
+            "decision": decision, "revision": revision, "comment": comment.strip(),
+        })
+        done = "Confirmed. It is submitted to HR for evaluation." if decision == "approve" \
+            else "Sent back with your suggestions."
+        return "\n".join([done] + mentee_lines(result))
+
     @server.tool(annotations=READ_ONLY, structured_output=False)
     async def get_mentee_mbo_plans(
         ctx: Context, mentee: str = "", fiscal_year: str = "", quarter: int = 0
@@ -152,7 +206,9 @@ def register(server: MCPServer, hrms: Hrms) -> None:
             review = row.get("mentor_review") or {}
             status = review.get("status") or "No plan yet"
             asks = " (asks to change their goals)" if review.get("change_reason") else ""
-            lines.append(f"- {row.get('mentee', '')}: {status}{asks}")
+            final = review.get("final_review", "")
+            waits = " (waiting for your final review)" if final.startswith("Waiting") else ""
+            lines.append(f"- {row.get('mentee', '')}: {status}{asks}{waits}")
         return "\n".join(lines)
 
     @server.tool(annotations=STEPS, structured_output=False)
