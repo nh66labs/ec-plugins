@@ -112,6 +112,11 @@ def test_a_mentor_confirms_with_a_rating_for_each_goal(
     sent = [c for c in mbo_hrms.calls() if c["name"] == "review_mentee_final_mbo"][-1]
     assert '"rating": 80.0' in sent["arguments"]["ratings"]
     refused = call(client, "review_mentee_final_mbo", {
-        **ask, "ratings": '[{"mbo_number": 1, "rating": 0}]',
+        **ask, "ratings": '[{"mbo_number": 1, "rating": 120}]',
     })
-    assert "percentage above 0" in text(refused)
+    assert "percentage from 0 to 100" in text(refused)
+    # A goal can truly be rated 0.
+    zero = text(call(client, "review_mentee_final_mbo", {
+        **ask, "ratings": '[{"mbo_number": 1, "rating": 0}]',
+    }))
+    assert "Confirmed" in zero
