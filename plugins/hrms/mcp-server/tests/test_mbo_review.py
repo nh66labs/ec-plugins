@@ -80,3 +80,38 @@ def test_a_mentors_incomplete_set_never_reaches_the_hrms(
     said = text(call(client, "save_mentee_mbo_plan", short))
     assert "100" in said
     assert asked(mbo_hrms) == []
+
+
+def test_the_last_day_to_submit_and_its_lock_are_said() -> None:
+    from hrms_mcp.mbo_review import review_lines
+
+    open_plan = {"mentor_review": {
+        "status": "Approved by the mentor", "revision": 2,
+        "last_day_to_submit_for_evaluation": "2027-03-17",
+    }}
+    said = "\n".join(review_lines(open_plan))
+    assert "Last day to submit for evaluation: 2027-03-17." in said
+    assert "locked" not in said
+    shut = {"mentor_review": {
+        **open_plan["mentor_review"], "locked_after_last_day_to_submit": True,
+    }}
+    said = "\n".join(review_lines(shut))
+    assert "has passed, so this MBO is locked" in said and "Only HR can unlock it" in said
+
+
+def test_a_mentor_confirms_with_a_rating_for_each_goal(
+    client: TestClient, mbo_hrms: FakeHrms,  # noqa: F811
+):
+    mbo_hrms.results["review_mentee_final_mbo"] = {"mentee": "Asha", "plan": PLAN}
+    ask = {"fiscal_year": "2026-27", "quarter": 3, "mentee": "Asha",
+           "decision": "approve", "revision": 1}
+    said = text(call(client, "review_mentee_final_mbo", {
+        **ask, "ratings": '[{"mbo_number": 1, "rating": 80}, {"mbo_number": 2, "rating": 70}]',
+    }))
+    assert "Confirmed" in said
+    sent = [c for c in mbo_hrms.calls() if c["name"] == "review_mentee_final_mbo"][-1]
+    assert '"rating": 80.0' in sent["arguments"]["ratings"]
+    refused = call(client, "review_mentee_final_mbo", {
+        **ask, "ratings": '[{"mbo_number": 1, "rating": 0}]',
+    })
+    assert "percentage above 0" in text(refused)

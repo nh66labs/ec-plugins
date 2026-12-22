@@ -52,6 +52,10 @@ def review_lines(plan: Any) -> list[str]:
     last_day = review.get("last_day_to_set_goals_and_weekly_plan")
     if last_day:
         lines.append(f"Last day to set the goals and weekly plan: {last_day}.")
+    if review.get("last_day_to_submit_for_evaluation"):
+        lines.append(
+            f"Last day to submit for evaluation: {review['last_day_to_submit_for_evaluation']}."
+        )
     if review.get("change_request"):
         reason = review.get("change_reason", "")
         lines.append(f"Change request: {review['change_request']}. Reason: {reason}")
@@ -59,6 +63,12 @@ def review_lines(plan: Any) -> list[str]:
         lines.append(
             "The goals and weekly plan are locked. To change them, the person asks "
             "their mentor with request_my_mbo_change. Weeks can still be marked done."
+        )
+    if review.get("locked_after_last_day_to_submit"):
+        lines.append(
+            "The last day to submit for evaluation has passed, so this MBO is locked for the "
+            "person and their mentor, who can change nothing, not even mark a week done. "
+            "Only HR can unlock it."
         )
     return lines + final_lines(review)
 
@@ -87,6 +97,20 @@ def named(mentee: str) -> str:
     return mentee.strip()
 
 
+def _ratings(text: str) -> list[dict[str, float]]:
+    """The mentor's ratings, checked before they leave: a percentage above 0 per goal."""
+    if not text.strip():
+        return []
+    try:
+        rows = json.loads(text)
+        out = [{"mbo_number": int(r["mbo_number"]), "rating": float(r["rating"])} for r in rows]
+    except (ValueError, TypeError, KeyError):
+        raise ToolError('ratings must look like [{"mbo_number": 1, "rating": 80}]') from None
+    if any(r["mbo_number"] < 1 or not 0 < r["rating"] <= 100 for r in out):
+        raise ToolError("A rating is a percentage above 0 and up to 100.")
+    return out
+
+
 def register(server: MCPServer, hrms: Hrms) -> None:
     from hrms_mcp.mbo import agreed_set, kpi_dates, late_kpi, period_dates, plan_lines
 
@@ -110,7 +134,9 @@ def register(server: MCPServer, hrms: Hrms) -> None:
     async def confirm_my_mbo_plan(fiscal_year: str, quarter: int, ctx: Context) -> str:
         """Confirms the person's mentor-approved MBOs.
 
-        Only when they ask to confirm. Show the approved goals first, with
+        Not needed for a quarter from Q4 2026-27: the mentor's approval is final and
+        there is nothing to confirm. Only for an older plan that still waits for
+        the person to confirm, and only when they ask. Show the approved goals first, with
         get_my_mbo_plan, since the mentor may have edited them.
         """
         plan = await _ask(hrms, ctx, "confirm_my_mbo_plan", period(fiscal_year, quarter))
@@ -140,8 +166,11 @@ def register(server: MCPServer, hrms: Hrms) -> None:
 
         It goes to their mentor first, who confirms it or suggests changes; the
         mentor's confirmation sends it to HR. The person cannot change it while
-        the mentor has it, and after it reaches HR only HR can unlock it. Only
-        when the person has clearly asked to submit.
+        the mentor has it, and after it reaches HR only HR can unlock it. From
+        Q4 2026-27 the mentor must have approved the goals first (send them with
+        send_my_mbo_for_review), and the last day to submit is the 17th of the
+        quarter's last month: after it only HR can unlock the MBO. Only when the
+        person has clearly asked to submit.
         """
         plan = await _ask(hrms, ctx, "submit_my_mbo_for_evaluation", period(fiscal_year, quarter))
         return "\n".join(["Sent to your mentor to confirm."] + plan_lines(plan, "Plan"))
@@ -155,23 +184,33 @@ def register(server: MCPServer, hrms: Hrms) -> None:
         revision: int,
         ctx: Context,
         comment: str = "",
+        ratings: str = "",
     ) -> str:
-        """For a mentor: answers a mentee's Submit for Evaluation.
+        """For a mentor: answers a mentee's Submit MBO.
 
         decision is "approve" (confirms it and submits it to HR; neither can
         change it afterwards) or "send_back" (suggests changes: needs a comment
         saying what to change, in the mentor's own words). revision is the final
         review revision get_mentee_mbo_plans showed. Show the goals and their
         progress first. Only on the mentor's clear decision.
+
+        To approve, every goal needs the mentor's rating, a percentage above 0.
+        ratings is the mentor's own numbers, one per goal, numbered as the plan
+        shows them, as JSON text: [{"mbo_number": 1, "rating": 80}, ...]. Ask
+        for any that are missing; never make one up.
         """
         if decision not in ("approve", "send_back"):
             raise ToolError('decision must be "approve" or "send_back"')
         if decision == "send_back" and not comment.strip():
             raise ToolError("Say what should change.")
-        result = await _ask(hrms, ctx, "review_mentee_final_mbo", {
+        given = _ratings(ratings)
+        arguments: dict[str, Any] = {
             **period(fiscal_year, quarter), "mentee": named(mentee),
             "decision": decision, "revision": revision, "comment": comment.strip(),
-        })
+        }
+        if given:
+            arguments["ratings"] = json.dumps(given)
+        result = await _ask(hrms, ctx, "review_mentee_final_mbo", arguments)
         done = "Confirmed. It is submitted to HR for evaluation." if decision == "approve" \
             else "Sent back with your suggestions."
         return "\n".join([done] + mentee_lines(result))
