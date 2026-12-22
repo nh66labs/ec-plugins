@@ -98,7 +98,7 @@ def named(mentee: str) -> str:
 
 
 def _ratings(text: str) -> list[dict[str, float]]:
-    """The mentor's ratings, checked before they leave: a percentage above 0 per goal."""
+    """The mentor's ratings, checked before they leave: a percentage from 0 to 100 per goal."""
     if not text.strip():
         return []
     try:
@@ -106,8 +106,8 @@ def _ratings(text: str) -> list[dict[str, float]]:
         out = [{"mbo_number": int(r["mbo_number"]), "rating": float(r["rating"])} for r in rows]
     except (ValueError, TypeError, KeyError):
         raise ToolError('ratings must look like [{"mbo_number": 1, "rating": 80}]') from None
-    if any(r["mbo_number"] < 1 or not 0 < r["rating"] <= 100 for r in out):
-        raise ToolError("A rating is a percentage above 0 and up to 100.")
+    if any(r["mbo_number"] < 1 or not 0 <= r["rating"] <= 100 for r in out):
+        raise ToolError("A rating is a percentage from 0 to 100.")
     return out
 
 
@@ -194,10 +194,12 @@ def register(server: MCPServer, hrms: Hrms) -> None:
         review revision get_mentee_mbo_plans showed. Show the goals and their
         progress first. Only on the mentor's clear decision.
 
-        To approve, every goal needs the mentor's rating, a percentage above 0.
-        ratings is the mentor's own numbers, one per goal, numbered as the plan
-        shows them, as JSON text: [{"mbo_number": 1, "rating": 80}, ...]. Ask
-        for any that are missing; never make one up.
+        To approve, give the mentor's rating of each goal, a percentage from 0 to
+        100 (0 is allowed). ratings is the mentor's own numbers, one per goal,
+        numbered as the plan shows them, as JSON text:
+        [{"mbo_number": 1, "rating": 80}, ...]. Ask for any that are missing,
+        and if the mentor gives 0 for a goal, say it back before approving; never
+        make one up.
         """
         if decision not in ("approve", "send_back"):
             raise ToolError('decision must be "approve" or "send_back"')
